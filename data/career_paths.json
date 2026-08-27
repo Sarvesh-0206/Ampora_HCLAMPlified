@@ -1,0 +1,44 @@
+{
+  "Machine Learning Engineer": [
+    {
+      "topic": "NumPy and Pandas",
+      "skill_to_acquire": "NumPy",
+      "prerequisites": ["Python"],
+      "reason": "Required for data manipulation in machine learning pipelines.",
+      "suggested_project": "Build a data-cleaning pipeline for a public dataset.",
+      "assessment": "Quiz on arrays, indexing, and dataframe operations."
+    },
+    {
+      "topic": "Data Manipulation with Pandas",
+      "skill_to_acquire": "Pandas",
+      "prerequisites": ["NumPy"],
+      "reason": "Pandas is essential for feature engineering and dataset preparation.",
+      "suggested_project": "Create a reusable feature engineering workflow.",
+      "assessment": "Practical assignment with joins, group-bys, and missing values."
+    },
+    {
+      "topic": "Statistics for Machine Learning",
+      "skill_to_acquire": "Statistics",
+      "prerequisites": ["NumPy", "Pandas"],
+      "reason": "Important prerequisite for probability, experimentation, and model evaluation.",
+      "suggested_project": "Perform A/B test analysis and interpret significance.",
+      "assessment": "Assessment on probability distributions and hypothesis testing."
+    },
+    {
+      "topic": "Applied Machine Learning",
+      "skill_to_acquire": "Machine Learning",
+      "prerequisites": ["Statistics", "Pandas"],
+      "reason": "Core competency for training and evaluating predictive models.",
+      "suggested_project": "Train and compare multiple classifiers on tabular data.",
+      "assessment": "Mini project review with model metrics and error analysis."
+    },
+    {
+      "topic": "Neural Networks and Deep Learning",
+      "skill_to_acquire": "Deep Learning",
+      "prerequisites": ["Machine Learning"],
+      "reason": "Needed to solve advanced computer vision and NLP tasks.",
+      "suggested_project": "Create an image classifier with transfer learning.",
+      "assessment": "Capstone demonstrating model training and overfitting control."
+    }
+  ]
+}
