@@ -1,0 +1,30 @@
+[
+  {
+    "title": "NumPy and Pandas Essentials",
+    "skills": ["NumPy", "Pandas"],
+    "difficulty": "Intermediate",
+    "format": "Videos",
+    "estimated_hours": 12
+  },
+  {
+    "title": "Statistics Foundations for Data Science",
+    "skills": ["Statistics"],
+    "difficulty": "Beginner",
+    "format": "Reading",
+    "estimated_hours": 10
+  },
+  {
+    "title": "Machine Learning with Scikit-learn Projects",
+    "skills": ["Machine Learning"],
+    "difficulty": "Intermediate",
+    "format": "Projects",
+    "estimated_hours": 16
+  },
+  {
+    "title": "Deep Learning Specialization",
+    "skills": ["Deep Learning"],
+    "difficulty": "Advanced",
+    "format": "Videos",
+    "estimated_hours": 24
+  }
+]
