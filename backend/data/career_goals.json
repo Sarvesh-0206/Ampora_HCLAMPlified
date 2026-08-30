@@ -1,0 +1,136 @@
+[
+  {
+    "id": "ml_engineer",
+    "title": "Machine Learning Engineer",
+    "description": "Designs, builds, and deploys production machine learning models and scalable AI systems.",
+    "category": "AI/ML",
+    "required_skills": [
+      {"skill_id": "python", "min_proficiency": 0.75, "weight": 0.15},
+      {"skill_id": "statistics", "min_proficiency": 0.70, "weight": 0.15},
+      {"skill_id": "linear_algebra", "min_proficiency": 0.60, "weight": 0.10},
+      {"skill_id": "numpy_pandas", "min_proficiency": 0.75, "weight": 0.10},
+      {"skill_id": "sql", "min_proficiency": 0.60, "weight": 0.05},
+      {"skill_id": "machine_learning", "min_proficiency": 0.80, "weight": 0.20},
+      {"skill_id": "scikit_learn", "min_proficiency": 0.75, "weight": 0.10},
+      {"skill_id": "deep_learning", "min_proficiency": 0.70, "weight": 0.15}
+    ],
+    "recommended_skills": [
+      {"skill_id": "pytorch", "min_proficiency": 0.60, "weight": 0.05},
+      {"skill_id": "mlops", "min_proficiency": 0.60, "weight": 0.05},
+      {"skill_id": "docker", "min_proficiency": 0.50, "weight": 0.05}
+    ]
+  },
+  {
+    "id": "data_scientist",
+    "title": "Data Scientist",
+    "description": "Extracts actionable insights from complex data using statistics, predictive modeling, and data visualization.",
+    "category": "Data Science",
+    "required_skills": [
+      {"skill_id": "python", "min_proficiency": 0.75, "weight": 0.15},
+      {"skill_id": "statistics", "min_proficiency": 0.85, "weight": 0.20},
+      {"skill_id": "numpy_pandas", "min_proficiency": 0.85, "weight": 0.15},
+      {"skill_id": "data_visualization", "min_proficiency": 0.80, "weight": 0.15},
+      {"skill_id": "sql", "min_proficiency": 0.80, "weight": 0.15},
+      {"skill_id": "machine_learning", "min_proficiency": 0.70, "weight": 0.15},
+      {"skill_id": "scikit_learn", "min_proficiency": 0.70, "weight": 0.05}
+    ],
+    "recommended_skills": [
+      {"skill_id": "time_series", "min_proficiency": 0.60, "weight": 0.05},
+      {"skill_id": "data_engineering_spark", "min_proficiency": 0.50, "weight": 0.05}
+    ]
+  },
+  {
+    "id": "ai_engineer",
+    "title": "Generative AI & LLM Engineer",
+    "description": "Builds next-generation LLM applications, RAG pipelines, and autonomous multi-agent workflows.",
+    "category": "AI/ML",
+    "required_skills": [
+      {"skill_id": "python", "min_proficiency": 0.80, "weight": 0.15},
+      {"skill_id": "transformers_llms", "min_proficiency": 0.85, "weight": 0.25},
+      {"skill_id": "rag_vector_dbs", "min_proficiency": 0.85, "weight": 0.20},
+      {"skill_id": "genai_agents", "min_proficiency": 0.75, "weight": 0.15},
+      {"skill_id": "fastapi", "min_proficiency": 0.70, "weight": 0.10},
+      {"skill_id": "deep_learning", "min_proficiency": 0.65, "weight": 0.15}
+    ],
+    "recommended_skills": [
+      {"skill_id": "pytorch", "min_proficiency": 0.60, "weight": 0.05},
+      {"skill_id": "docker", "min_proficiency": 0.60, "weight": 0.05},
+      {"skill_id": "ethical_ai", "min_proficiency": 0.60, "weight": 0.05}
+    ]
+  },
+  {
+    "id": "fullstack_developer",
+    "title": "Full Stack Developer (React & Python)",
+    "description": "Engineers modern responsive frontend user interfaces and robust scalable backend REST/GraphQL APIs.",
+    "category": "Web Development",
+    "required_skills": [
+      {"skill_id": "html_css", "min_proficiency": 0.80, "weight": 0.10},
+      {"skill_id": "javascript", "min_proficiency": 0.85, "weight": 0.15},
+      {"skill_id": "typescript", "min_proficiency": 0.75, "weight": 0.15},
+      {"skill_id": "react", "min_proficiency": 0.85, "weight": 0.20},
+      {"skill_id": "tailwind_css", "min_proficiency": 0.75, "weight": 0.05},
+      {"skill_id": "python", "min_proficiency": 0.70, "weight": 0.10},
+      {"skill_id": "fastapi", "min_proficiency": 0.75, "weight": 0.15},
+      {"skill_id": "sql", "min_proficiency": 0.70, "weight": 0.10}
+    ],
+    "recommended_skills": [
+      {"skill_id": "nextjs", "min_proficiency": 0.65, "weight": 0.05},
+      {"skill_id": "docker", "min_proficiency": 0.50, "weight": 0.05},
+      {"skill_id": "redis", "min_proficiency": 0.50, "weight": 0.05}
+    ]
+  },
+  {
+    "id": "cloud_devops_engineer",
+    "title": "Cloud & DevOps Engineer",
+    "description": "Automates cloud infrastructure, CI/CD pipelines, container orchestration, and high availability systems.",
+    "category": "DevOps/Cloud",
+    "required_skills": [
+      {"skill_id": "linux_cli", "min_proficiency": 0.80, "weight": 0.15},
+      {"skill_id": "git_github", "min_proficiency": 0.80, "weight": 0.10},
+      {"skill_id": "docker", "min_proficiency": 0.85, "weight": 0.20},
+      {"skill_id": "kubernetes", "min_proficiency": 0.75, "weight": 0.20},
+      {"skill_id": "aws_cloud", "min_proficiency": 0.80, "weight": 0.20},
+      {"skill_id": "ci_cd", "min_proficiency": 0.75, "weight": 0.15}
+    ],
+    "recommended_skills": [
+      {"skill_id": "python", "min_proficiency": 0.60, "weight": 0.05},
+      {"skill_id": "cloud_security", "min_proficiency": 0.65, "weight": 0.05}
+    ]
+  },
+  {
+    "id": "cybersecurity_engineer",
+    "title": "Cybersecurity & AppSec Analyst",
+    "description": "Secures enterprise networks, audits application vulnerabilities, and enforces cryptographic protocols.",
+    "category": "Cybersecurity",
+    "required_skills": [
+      {"skill_id": "linux_cli", "min_proficiency": 0.80, "weight": 0.15},
+      {"skill_id": "network_security", "min_proficiency": 0.85, "weight": 0.25},
+      {"skill_id": "cryptography", "min_proficiency": 0.75, "weight": 0.20},
+      {"skill_id": "cloud_security", "min_proficiency": 0.75, "weight": 0.20},
+      {"skill_id": "python", "min_proficiency": 0.65, "weight": 0.10},
+      {"skill_id": "sql", "min_proficiency": 0.60, "weight": 0.10}
+    ],
+    "recommended_skills": [
+      {"skill_id": "aws_cloud", "min_proficiency": 0.60, "weight": 0.05},
+      {"skill_id": "docker", "min_proficiency": 0.50, "weight": 0.05}
+    ]
+  },
+  {
+    "id": "data_engineer",
+    "title": "Data Platform & ETL Engineer",
+    "description": "Builds robust batch/streaming data pipelines, data warehouses, and distributed computing clusters.",
+    "category": "Data Engineering",
+    "required_skills": [
+      {"skill_id": "python", "min_proficiency": 0.80, "weight": 0.15},
+      {"skill_id": "sql", "min_proficiency": 0.90, "weight": 0.25},
+      {"skill_id": "data_engineering_spark", "min_proficiency": 0.80, "weight": 0.25},
+      {"skill_id": "data_pipelines_airflow", "min_proficiency": 0.80, "weight": 0.20},
+      {"skill_id": "docker", "min_proficiency": 0.65, "weight": 0.10},
+      {"skill_id": "aws_cloud", "min_proficiency": 0.65, "weight": 0.05}
+    ],
+    "recommended_skills": [
+      {"skill_id": "numpy_pandas", "min_proficiency": 0.70, "weight": 0.05},
+      {"skill_id": "system_design", "min_proficiency": 0.65, "weight": 0.05}
+    ]
+  }
+]

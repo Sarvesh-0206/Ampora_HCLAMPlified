@@ -1,0 +1,278 @@
+[
+  {
+    "id": "quiz-statistics",
+    "skill_id": "statistics",
+    "title": "Statistics & Probability Diagnostic Assessment",
+    "description": "Evaluate your mastery of probability distributions, central limit theorem, p-values, hypothesis testing, and Bayesian reasoning.",
+    "passing_score": 70,
+    "questions": [
+      {
+        "id": "q-stat-1",
+        "question": "What is the primary implication of the Central Limit Theorem (CLT) for a sample size n >= 30?",
+        "options": [
+          "The population distribution becomes normal regardless of its original shape.",
+          "The distribution of sample means approaches a normal distribution, regardless of the population distribution.",
+          "The sample standard deviation will always equal the population variance.",
+          "All random variables become statistically independent."
+        ],
+        "correct_index": 1,
+        "explanation": "The CLT states that the sampling distribution of the mean approaches a normal distribution as the sample size increases (typically n >= 30), regardless of the shape of the source population."
+      },
+      {
+        "id": "q-stat-2",
+        "question": "In hypothesis testing, what does a p-value of 0.03 mean at a significance level alpha = 0.05?",
+        "options": [
+          "There is a 3% probability that the null hypothesis is true.",
+          "Assuming the null hypothesis is true, there is a 3% probability of observing a test statistic as extreme or more extreme than observed. Reject the null hypothesis.",
+          "The alternative hypothesis has a 97% chance of being incorrect.",
+          "The test is inconclusive because p is less than 0.05."
+        ],
+        "correct_index": 1,
+        "explanation": "A p-value measures the probability of obtaining test results at least as extreme as the observed results, under the assumption that the null hypothesis is correct. Since 0.03 < 0.05, we reject the null hypothesis."
+      },
+      {
+        "id": "q-stat-3",
+        "question": "Which of the following defines a Type I error in statistical decision making?",
+        "options": [
+          "Failing to reject the null hypothesis when it is actually false.",
+          "Rejecting the null hypothesis when it is actually true (False Positive).",
+          "Selecting a non-random sample from the population.",
+          "Using an incorrect degrees of freedom calculation."
+        ],
+        "correct_index": 1,
+        "explanation": "A Type I error (alpha) occurs when you reject a true null hypothesis (a false alarm or false positive)."
+      },
+      {
+        "id": "q-stat-4",
+        "question": "When data is heavily skewed with extreme outliers, which measure of central tendency is most robust?",
+        "options": [
+          "Arithmetic Mean",
+          "Geometric Mean",
+          "Median",
+          "Variance"
+        ],
+        "correct_index": 2,
+        "explanation": "The median represents the 50th percentile and is resistant/robust against extreme outlier values, unlike the mean."
+      },
+      {
+        "id": "q-stat-5",
+        "question": "According to Bayes' Theorem, what is P(A|B) proportional to?",
+        "options": [
+          "P(B|A) * P(A) / P(B)",
+          "P(A) + P(B) - P(A and B)",
+          "P(A and B) * P(B)",
+          "P(B|A) / P(A)"
+        ],
+        "correct_index": 0,
+        "explanation": "Bayes' Theorem states Posterior P(A|B) = [Likelihood P(B|A) * Prior P(A)] / Marginal P(B)."
+      }
+    ]
+  },
+  {
+    "id": "quiz-python",
+    "skill_id": "python",
+    "title": "Python Core & Advanced Concepts Assessment",
+    "description": "Assess proficiency in data structures, list comprehensions, decorators, generators, and memory management in Python.",
+    "passing_score": 70,
+    "questions": [
+      {
+        "id": "q-py-1",
+        "question": "What is the time complexity of looking up a key in a standard Python dictionary in average case?",
+        "options": [
+          "O(N)",
+          "O(log N)",
+          "O(1)",
+          "O(N^2)"
+        ],
+        "correct_index": 2,
+        "explanation": "Python dictionaries are implemented using hash tables with open addressing, resulting in average O(1) time complexity for lookups."
+      },
+      {
+        "id": "q-py-2",
+        "question": "What is the primary difference between a generator function and a standard function in Python?",
+        "options": [
+          "Generators execute on a separate CPU thread automatically.",
+          "Generators use the 'yield' keyword to produce values lazily on demand, saving memory.",
+          "Generators can only return integer values.",
+          "Generators do not support exception handling."
+        ],
+        "correct_index": 1,
+        "explanation": "A generator maintains its internal execution state and yields items one at a time when requested via the iterator protocol, allowing processing of massive datasets with O(1) memory overhead."
+      },
+      {
+        "id": "q-py-3",
+        "question": "What will `[x**2 for x in range(5) if x % 2 == 1]` evaluate to?",
+        "options": [
+          "[0, 4, 16]",
+          "[1, 9]",
+          "[1, 4, 9, 16]",
+          "[0, 1, 4, 9, 16]"
+        ],
+        "correct_index": 1,
+        "explanation": "The range(5) yields 0, 1, 2, 3, 4. The condition filters for odd numbers (1, 3). The square operation gives [1^2, 3^2] = [1, 9]."
+      },
+      {
+        "id": "q-py-4",
+        "question": "What does the `@functools.wraps(func)` decorator do when writing a custom decorator?",
+        "options": [
+          "It compiles the decorated function into C bytecode for 10x speedup.",
+          "It preserves the original function's docstring, name, and metadata.",
+          "It catches all unhandled exceptions inside the decorated function.",
+          "It forces the function to run synchronously."
+        ],
+        "correct_index": 1,
+        "explanation": "@wraps copies the __name__, __doc__, and other introspection attributes of the original function to the wrapper function."
+      },
+      {
+        "id": "q-py-5",
+        "question": "How are default mutable arguments (e.g. `def append_item(x, lst=[])`) handled in Python?",
+        "options": [
+          "A new empty list is created on each function invocation.",
+          "The default list is instantiated only once when the function is defined, sharing state across invocations.",
+          "Python raises a SyntaxError at compile time.",
+          "The list is converted into an immutable tuple automatically."
+        ],
+        "correct_index": 1,
+        "explanation": "Default argument values are evaluated once when the function definition is executed, leading to persistent mutable state if not initialized as `lst=None`."
+      }
+    ]
+  },
+  {
+    "id": "quiz-machine_learning",
+    "skill_id": "machine_learning",
+    "title": "Machine Learning Fundamentals Assessment",
+    "description": "Test understanding of bias-variance tradeoff, regularization, validation schemes, and model evaluation metrics.",
+    "passing_score": 70,
+    "questions": [
+      {
+        "id": "q-ml-1",
+        "question": "A model exhibits 99% training accuracy but only 62% validation accuracy. What is the diagnosis and remedy?",
+        "options": [
+          "High bias (underfitting); increase model complexity.",
+          "High variance (overfitting); add regularization (L1/L2), get more data, or apply dropout/pruning.",
+          "Data leakage; remove training data.",
+          "Vanishing gradients; increase learning rate."
+        ],
+        "correct_index": 1,
+        "explanation": "A large gap between high training performance and poor test/validation performance is the hallmark of overfitting (high variance)."
+      },
+      {
+        "id": "q-ml-2",
+        "question": "What is the key difference between L1 (Lasso) and L2 (Ridge) regularization?",
+        "options": [
+          "L1 penalizes squared weights, while L2 penalizes absolute weights.",
+          "L1 encourages sparse weights by driving irrelevant coefficients exactly to zero, performing feature selection.",
+          "L2 can only be used for classification models.",
+          "L1 causes exponential growth in model weights."
+        ],
+        "correct_index": 1,
+        "explanation": "L1 regularization adds an absolute value penalty ||w||_1, leading to diamond-shaped constraint boundaries that zero out uninformative feature weights."
+      },
+      {
+        "id": "q-ml-3",
+        "question": "In a medical diagnosis problem where missing a disease (False Negative) is catastrophic, which metric should you maximize?",
+        "options": [
+          "Accuracy",
+          "Precision",
+          "Recall (Sensitivity)",
+          "Specificity"
+        ],
+        "correct_index": 2,
+        "explanation": "Recall = TP / (TP + FN). Maximizing recall minimizes the number of False Negatives (missed diseased patients)."
+      },
+      {
+        "id": "q-ml-4",
+        "question": "Why must feature scaling (e.g. StandardScaler) be fit ONLY on the training split and not the entire dataset?",
+        "options": [
+          "To avoid data leakage from the test set into the model training pipeline.",
+          "Because test sets are always normalized to zero automatically.",
+          "To reduce computational matrix multiplication time by 50%.",
+          "Because StandardScaler cannot process unseen data."
+        ],
+        "correct_index": 0,
+        "explanation": "Fitting scalers or transformers on test data leaks future distribution information into the training phase, artificially inflating validation metrics."
+      },
+      {
+        "id": "q-ml-5",
+        "question": "How does Random Forest reduce variance compared to individual Decision Trees?",
+        "options": [
+          "By training a single very deep tree with no stopping criteria.",
+          "By aggregating predictions across decorrelated trees trained on bootstrap samples with random feature subsets (Bagging).",
+          "By optimizing loss sequentially with gradient descent.",
+          "By converting continuous features into binary flags."
+        ],
+        "correct_index": 1,
+        "explanation": "Random Forests use bootstrap aggregation (bagging) and random feature subspace sampling to create diverse, decorrelated trees whose averaged prediction has much lower variance."
+      }
+    ]
+  },
+  {
+    "id": "quiz-numpy_pandas",
+    "skill_id": "numpy_pandas",
+    "title": "NumPy & Pandas Data Analysis Assessment",
+    "description": "Assess skills in vectorized array manipulation, broadcasting, grouping, indexing, and tabular data operations.",
+    "passing_score": 70,
+    "questions": [
+      {
+        "id": "q-np-1",
+        "question": "What is broadcasting in NumPy?",
+        "options": [
+          "Sending array data across a local network socket.",
+          "How NumPy treats arrays with different shapes during arithmetic operations without making unnecessary copies.",
+          "Converting 1D arrays into 3D images.",
+          "Printing arrays to standard output formatted as tables."
+        ],
+        "correct_index": 1,
+        "explanation": "Broadcasting allows NumPy to perform element-wise operations on arrays of different dimensions by virtually expanding compatible trailing dimensions."
+      },
+      {
+        "id": "q-np-2",
+        "question": "What is the difference between `df.loc[]` and `df.iloc[]` in Pandas?",
+        "options": [
+          "`loc` is label-based indexing; `iloc` is integer position-based indexing.",
+          "`loc` is for rows; `iloc` is only for columns.",
+          "`loc` creates a deep copy; `iloc` always returns a pointer.",
+          "There is no difference; they are aliases."
+        ],
+        "correct_index": 0,
+        "explanation": "`loc` selects data by index/column labels, whereas `iloc` selects data by 0-based integer positions."
+      },
+      {
+        "id": "q-np-3",
+        "question": "Which operation is significantly faster when calculating the row-wise sum of a 1,000,000 row Pandas DataFrame?",
+        "options": [
+          "Using a Python `for` loop iterating with `df.iterrows()`",
+          "Using `df.apply(lambda row: row.sum(), axis=1)`",
+          "Vectorized native operation `df.sum(axis=1)`",
+          "Converting the dataframe to a list of dicts and using `sum()`"
+        ],
+        "correct_index": 2,
+        "explanation": "Native vectorized methods like `df.sum(axis=1)` execute directly in compiled C/Cython loops, running orders of magnitude faster than Python-level loops like `iterrows` or `apply`."
+      },
+      {
+        "id": "q-np-4",
+        "question": "What does `df.groupby('category')['price'].transform('mean')` return?",
+        "options": [
+          "A aggregated DataFrame with one row per unique category.",
+          "A Series with the same index and length as the original DataFrame containing the category mean for each row.",
+          "A single float scalar representing the global mean.",
+          "A dictionary mapping category names to standard deviations."
+        ],
+        "correct_index": 1,
+        "explanation": "`transform` returns an aligned object with the same shape as the original input, perfect for creating feature columns like group-normalized differences."
+      },
+      {
+        "id": "q-np-5",
+        "question": "How do you drop rows in a DataFrame `df` where the column `'age'` contains NaN values?",
+        "options": [
+          "df.dropna(subset=['age'])",
+          "df.remove_nan('age')",
+          "df.filter(lambda x: x['age'] != None)",
+          "df.drop_nulls(columns='age')"
+        ],
+        "correct_index": 0,
+        "explanation": "`df.dropna(subset=['age'])` specifically targets the 'age' column and drops rows where that entry is null."
+      }
+    ]
+  }
+]

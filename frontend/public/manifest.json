@@ -1,0 +1,17 @@
+{
+  "short_name": "Ampora",
+  "name": "Ampora — Your Path finder",
+  "description": "AI-Powered Personalized Learning Path Recommender",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "192x192 512x512"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "display": "standalone",
+  "orientation": "portrait"
+}

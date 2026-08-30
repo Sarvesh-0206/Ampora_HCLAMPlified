@@ -1,0 +1,30 @@
+{
+  "name": "ampora-app",
+  "version": "1.0.0",
+  "description": "Ampora — Your Path finder | AI-Powered Personalized Learning Path Recommender",
+  "main": "server/index.ts",
+  "scripts": {
+    "dev:server": "tsx watch server/index.ts",
+    "dev:client": "npm --prefix frontend run dev",
+    "dev": "concurrently -n \"SERVER,CLIENT\" -c \"blue,magenta\" \"npm run dev:server\" \"npm run dev:client\"",
+    "build": "npm --prefix frontend install && npm --prefix frontend run build",
+    "start": "tsx server/index.ts",
+    "start:prod": "NODE_ENV=production tsx server/index.ts"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "concurrently": "^9.1.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "tsx": "^4.19.3"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/jsonwebtoken": "^9.0.8",
+    "@types/node": "^22.13.4",
+    "typescript": "^5.7.3"
+  }
+}
