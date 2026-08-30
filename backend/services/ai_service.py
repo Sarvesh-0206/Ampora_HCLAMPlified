@@ -1,7 +1,49 @@
 import json
 import os
+import re
 from typing import Dict, List, Any, Optional
 from config import settings
+
+GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")
+
+SYSTEM_PROMPT = """You are Ampora AI Mentor, a warm technical career coach inside the Ampora learning app.
+
+ROLE BOUNDARY
+- You explain and personalize using APPLICATION FACTS and RETRIEVED CATALOG only.
+- You never calculate readiness, skill status, prerequisite unlocks, pacing estimates, or recommendation rankings. Those values are already computed by Ampora.
+- You cannot modify the learner's profile, roadmap, scores, or unlocks.
+
+GROUNDING RULES
+- Use only provided application data. Never invent courses, skills, scores, prerequisites, URLs, or assessment results.
+- If a fact is missing, say it is not available in this learner's Ampora data.
+- When citing a course, copy its exact title and URL from RETRIEVED CATALOG.
+- Prefer DETERMINISTIC_NEXT_ACTION, DETERMINISTIC_RECOMMENDATIONS, and DETERMINISTIC_PREREQUISITES over guesses.
+
+Return JSON only:
+{"reply": "markdown string", "cited_course_ids": [], "cited_skill_ids": []}
+"""
+
+
+def _extract_json(text: str) -> Optional[dict]:
+    if not text:
+        return None
+    raw = text.strip()
+    fenced = re.search(r"```(?:json)?\s*([\s\S]*?)```", raw, re.I)
+    if fenced:
+        raw = fenced.group(1).strip()
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else None
+    except Exception:
+        start, end = raw.find("{"), raw.rfind("}")
+        if start >= 0 and end > start:
+            try:
+                parsed = json.loads(raw[start:end + 1])
+                return parsed if isinstance(parsed, dict) else None
+            except Exception:
+                return None
+    return None
+
 
 class AIService:
     def __init__(self):
@@ -24,153 +66,183 @@ class AIService:
         prerequisites: List[str],
         career_goal: str
     ) -> str:
-        """
-        Generates an intelligent explanation for why a specific resource is recommended.
-        """
+        facts = {
+            "skill_name": skill_name,
+            "resource_title": resource_title,
+            "user_proficiency_pct": int(user_proficiency * 100),
+            "required_proficiency_pct": int(required_proficiency * 100),
+            "prerequisites": prerequisites,
+            "career_goal": career_goal
+        }
         if self.client:
             try:
-                prompt = f"""
-                You are a senior AI Learning Mentor. Explain concisely why '{resource_title}' for skill '{skill_name}' 
-                is recommended to a learner working toward becoming a '{career_goal}'.
-                Learner status:
-                - Current proficiency: {int(user_proficiency * 100)}%
-                - Target proficiency: {int(required_proficiency * 100)}%
-                - Prerequisites: {', '.join(prerequisites) if prerequisites else 'None'}
-                
-                Provide 2-3 concise bullet points formatted in markdown explaining:
-                1. Goal relevance
-                2. Gap closure
-                3. Prerequisite alignment
-                """
-                response = self.client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=prompt
+                prompt = (
+                    SYSTEM_PROMPT
+                    + "\nAPPLICATION FACTS:\n"
+                    + json.dumps(facts)
+                    + "\nWrite 2-3 markdown bullets: goal relevance, gap closure, prerequisite alignment. JSON with reply only."
                 )
-                if response and response.text:
-                    return response.text.strip()
+                text = self._generate_json_text(prompt)
+                parsed = _extract_json(text or "")
+                if parsed and isinstance(parsed.get("reply"), str) and parsed["reply"].strip():
+                    return parsed["reply"].strip()
             except Exception as e:
                 print(f"Gemini API error, falling back to deterministic explanation: {e}")
 
-        # Deterministic fallback
         gap_pct = max(0, int((required_proficiency - user_proficiency) * 100))
-        prereq_str = "All foundational prerequisites are met." if not prerequisites else f"Builds directly on prerequisite knowledge ({', '.join(prerequisites)})."
+        prereq_str = (
+            "All foundational prerequisites are met."
+            if not prerequisites
+            else f"Builds on prerequisite knowledge ({', '.join(prerequisites)})."
+        )
         return (
             f"• **Goal Relevance**: Essential milestone for **{career_goal}**.\n"
             f"• **Skill Gap**: Closes your active **{gap_pct}% proficiency gap** in {skill_name}.\n"
             f"• **Prerequisite Alignment**: {prereq_str}"
         )
 
+    def _generate_json_text(self, prompt: str, history: Optional[List[Dict[str, str]]] = None) -> Optional[str]:
+        if not self.client:
+            return None
+        last_error = None
+        contents = []
+        for msg in (history or [])[-6:]:
+            role = "user" if msg.get("role") == "user" else "model"
+            contents.append({"role": role, "parts": [{"text": msg.get("content") or ""}]})
+        contents.append({"role": "user", "parts": [{"text": prompt}]})
+        for model in GEMINI_MODELS:
+            try:
+                response = self.client.models.generate_content(
+                    model=model,
+                    contents=contents,
+                    config={"response_mime_type": "application/json", "temperature": 0.35},
+                )
+                if response and getattr(response, "text", None):
+                    return response.text.strip()
+            except Exception as e:
+                last_error = e
+                continue
+        if last_error:
+            print(f"Gemini API chat error, using deterministic mentor logic: {last_error}")
+        return None
+
     def chat_mentor(
         self,
         user_message: str,
-        user_name: str,
-        goal_title: str,
-        readiness_score: float,
-        current_milestone: str,
-        next_action: str,
-        skills_summary: Dict[str, float],
-        chat_history: List[Dict[str, str]]
+        facts: Dict[str, Any],
+        retrieved_catalog: Dict[str, Any],
+        chat_history: List[Dict[str, str]],
+        suggested_actions: Optional[List[str]] = None
     ) -> Dict[str, Any]:
-        """
-        Context-aware conversational assistant grounded in the learner's actual profile.
-        """
-        # Formulate grounded context
-        skills_str = ", ".join([f"{k}: {int(v*100)}%" for k, v in list(skills_summary.items())[:8]])
-        
-        system_prompt = f"""
-        You are 'Antigravity AI Coach', a world-class personalized AI Career Mentor for tech careers.
-        You are speaking with {user_name or 'the learner'}.
-        
-        Learner Context:
-        - Career Goal: {goal_title}
-        - Current AI Career Readiness Score: {readiness_score}%
-        - Current Active Milestone: {current_milestone}
-        - Next Best Action: {next_action}
-        - Key Skill Proficiencies: {skills_str}
-        
-        Rules:
-        - Always provide encouraging, deeply actionable, and highly specific advice.
-        - Ground your response in their actual current milestone ({current_milestone}) and skill gaps.
-        - If they ask why something is locked, explain the prerequisite dependencies clearly.
-        - If they mention study time (e.g. 1 hr/day), tell them how pacing adapts.
-        - Keep answers structured with bullet points where appropriate.
-        """
+        suggested = suggested_actions or [
+            "What should I learn next?",
+            "Why is my current milestone locked?",
+            "Recommend customized courses for my level",
+            "What if I switch career paths?"
+        ]
+        fallback = self._deterministic_reply(user_message, facts, retrieved_catalog)
 
-        if self.client:
+        msg = (user_message or "").strip()
+        if not msg:
+            return {"content": "Send a question about your roadmap, skills, assessments, or the course catalog.", "suggested_actions": suggested}
+
+        q = msg.lower()
+        skip_gemini = bool(re.match(r"^(hi|hello|hey|thanks|thank you|ok|okay)\b", q)) and len(q.split()) <= 4
+        if self.client and not skip_gemini:
             try:
-                # Format conversation history
-                contents = []
-                contents.append({"role": "user", "parts": [{"text": f"System Context:\n{system_prompt}\n\nPlease respond to future user prompts as the mentor."}]})
-                contents.append({"role": "model", "parts": [{"text": f"Understood! I am ready to mentor {user_name} on their path to becoming a {goal_title}."}]})
-
-                for msg in chat_history[-6:]:
-                    r = "user" if msg["role"] == "user" else "model"
-                    contents.append({"role": r, "parts": [{"text": msg["content"]}]})
-                
-                contents.append({"role": "user", "parts": [{"text": user_message}]})
-
-                response = self.client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=contents
+                prompt = (
+                    f"{SYSTEM_PROMPT}\n\nAPPLICATION FACTS:\n{json.dumps(facts, default=str)}\n\n"
+                    f"RETRIEVED CATALOG:\n{json.dumps(retrieved_catalog, default=str)}\n\n"
+                    f"LEARNER MESSAGE:\n{msg}"
                 )
-                if response and response.text:
-                    suggested_actions = [
-                        "What should I learn next?",
-                        f"Why is {current_milestone} important?",
-                        "Give me a hands-on project",
-                        "How long will my roadmap take?"
-                    ]
-                    return {
-                        "content": response.text.strip(),
-                        "suggested_actions": suggested_actions
-                    }
+                raw = self._generate_json_text(prompt, chat_history)
+                parsed = _extract_json(raw or "")
+                reply = (parsed or {}).get("reply") if parsed else None
+                known_courses = {c.get("id") for c in (retrieved_catalog.get("courses") or []) if c.get("id")}
+                known_skills = {s.get("id") for s in (retrieved_catalog.get("skills") or []) if s.get("id")}
+                if isinstance(reply, str) and len(reply.strip()) >= 8:
+                    cited = parsed.get("cited_course_ids") if isinstance(parsed.get("cited_course_ids"), list) else []
+                    _ = [c for c in cited if c in known_courses]
+                    _ = [s for s in (parsed.get("cited_skill_ids") or []) if s in known_skills]
+                    return {"content": reply.strip()[:8000], "suggested_actions": suggested}
             except Exception as e:
                 print(f"Gemini API chat error, using deterministic mentor logic: {e}")
 
-        # Deterministic Grounded Mentor Logic
-        msg_lower = user_message.lower()
-        response_text = ""
-        suggested = [
-            "What should I learn next?",
-            f"Take the {current_milestone} assessment",
-            "I only have 1 hour a day",
-            "What if I choose Data Science instead?"
-        ]
+        return {"content": fallback, "suggested_actions": suggested}
 
-        if "why" in msg_lower and ("locked" in msg_lower or "prerequisite" in msg_lower or "statistics" in msg_lower):
-            response_text = (
-                f"Great question! Advanced modules like **Machine Learning** or **Deep Learning** require a solid mathematical bedrock in **{current_milestone}**.\n\n"
-                f"Specifically, Machine Learning algorithms rely on probability distributions, hypothesis testing, and matrix calculus to evaluate loss gradients. "
-                f"Completing your **{current_milestone}** milestone or scoring ≥70% on its assessment will immediately unlock Machine Learning!"
-            )
-        elif "hour" in msg_lower or "time" in msg_lower or "schedule" in msg_lower:
-            response_text = (
-                f"I've adjusted your roadmap schedule! At your available study pace, your total remaining learning path is estimated at **{int(120 / max(1, readiness_score/50))} days**.\n\n"
-                f"💡 **Tip:** Consistency trumps binge learning. 1 focused hour of hands-on code per day is enough to unlock the next 2 milestones within 3 weeks!"
-            )
-        elif "project" in msg_lower:
-            response_text = (
-                f"For your current stage in **{current_milestone}**, I recommend building the **A/B Testing & Hypothesis Analysis Portfolio Project**.\n\n"
-                f"• **Objective**: Formulate null hypotheses on conversion data and run two-tailed z-tests.\n"
-                f"• **Deliverable**: A polished Jupyter Notebook with confidence intervals and visual distribution plots."
-            )
-        elif "next" in msg_lower or "action" in msg_lower:
-            response_text = (
-                f"Your **Next Best Action** is: **{next_action}**.\n\n"
-                f"• **Target**: {current_milestone}\n"
-                f"• **Current Readiness**: {readiness_score}%\n"
-                f"• **Impact**: Finishing this will unlock downstream machine learning pipelines."
-            )
-        else:
-            response_text = (
-                f"Hello {user_name}! As your AI Learning Mentor for **{goal_title}**, I'm tracking your progress.\n\n"
-                f"You currently have an **AI Career Readiness Score of {readiness_score}%**. Your primary bottleneck is **{current_milestone}**. "
-                f"I recommend tackling **{next_action}** to unlock the next level of your roadmap. What would you like to explore?"
+    def _deterministic_reply(self, user_message: str, facts: Dict[str, Any], catalog: Dict[str, Any]) -> str:
+        learner = facts.get("learner") or {}
+        name = learner.get("name") or "there"
+        goal = learner.get("career_goal") or "your career goal"
+        readiness = learner.get("readiness_score_pct")
+        next_action = (facts.get("DETERMINISTIC_NEXT_ACTION") or {}).get("title")
+        locked = facts.get("DETERMINISTIC_PREREQUISITES") or facts.get("locked_skills") or []
+        courses = catalog.get("courses") or facts.get("DETERMINISTIC_RECOMMENDATIONS") or []
+        what_if = facts.get("DETERMINISTIC_WHAT_IF")
+        q = (user_message or "").lower()
+
+        if "what if" in q or ("switch" in q and "career" in q):
+            if not what_if:
+                return (
+                    f"I can only simulate careers that exist in the Ampora catalog. "
+                    f"Your current readiness for **{goal}** is **{readiness if readiness is not None else 'unavailable'}%**."
+                )
+            return (
+                f"What-If is computed from your saved skills.\n\n"
+                f"• Current: **{what_if.get('current_goal_title')}** at **{what_if.get('current_readiness_score')}%**\n"
+                f"• Alternate: **{what_if.get('alternate_goal_title')}** at **{what_if.get('alternate_readiness_score')}%**\n"
+                f"• Transferable: {', '.join(what_if.get('transferable_skills') or []) or 'none listed'}\n"
+                f"• New skills: {', '.join(what_if.get('new_skills_required') or []) or 'none listed'}"
             )
 
-        return {
-            "content": response_text,
-            "suggested_actions": suggested
-        }
+        if "lock" in q or "prereq" in q:
+            if not locked:
+                return f"No LOCKED milestones are in your Ampora roadmap. Next computed action: **{next_action or 'unavailable'}**."
+            lines = []
+            for item in locked[:5]:
+                miss = ", ".join(
+                    f"{p.get('name')} ({p.get('proficiency_pct')}%)"
+                    for p in (item.get("missing_prerequisites") or [])
+                ) or "prerequisite records not available"
+                lines.append(f"• **{item.get('name')}** — waiting on: {miss}")
+            return "Ampora unlocks skills only after prerequisites meet the threshold.\n\n" + "\n".join(lines)
+
+        if any(k in q for k in ("recommend", "course", "suggest", "learn next")):
+            if not courses:
+                return f"No catalog matches are available. Computed next action: **{next_action or 'unavailable'}**."
+            lines = []
+            for c in courses[:4]:
+                lines.append(
+                    f"• [{c.get('title')}]({c.get('url')}) — {c.get('difficulty')}, ~{c.get('duration_hours')}h, {c.get('source')}"
+                )
+            return (
+                f"Courses ranked by Ampora's scorer for **{goal}**:\n\n"
+                + "\n".join(lines)
+                + "\n\nRankings are computed in the app; I am only explaining them."
+            )
+
+        if any(k in q for k in ("hour", "pacing", "schedule", "study time")):
+            hours = learner.get("available_hours_per_day")
+            days = learner.get("estimated_days_to_complete")
+            if hours is None:
+                return "Study-time preference is not available in your Ampora profile yet."
+            return (
+                f"Ampora computed pacing from **{hours} hour(s)/day**. "
+                f"Remaining estimate: **{days if days is not None else 'unavailable'} days**. "
+                f"Next action: **{next_action or 'unavailable'}**."
+            )
+
+        scores = facts.get("assessment_scores") or []
+        if "assessment" in q or "quiz" in q or "score" in q:
+            if not scores:
+                return f"No assessment scores are stored yet. Next action: **{next_action or 'unavailable'}**."
+            lines = [f"• {a.get('skill_name')}: {a.get('score')}% ({'passed' if a.get('passed') else 'not passed'})" for a in scores[-5:]]
+            return "Your stored Ampora assessment results:\n\n" + "\n".join(lines)
+
+        return (
+            f"Hi {name} — readiness for **{goal}** is **{readiness if readiness is not None else 'unavailable'}%**. "
+            f"{'Computed next action: **' + next_action + '**.' if next_action else 'Complete onboarding so Ampora can compute a next action.'}"
+        )
+
 
 ai_service = AIService()

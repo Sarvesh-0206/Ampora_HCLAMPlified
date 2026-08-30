@@ -79,6 +79,12 @@ export const QuizModal: React.FC<QuizModalProps> = ({
     }
   };
 
+  const handleRetake = () => {
+    setResult(null);
+    setSelectedAnswers({});
+    setCurrentQuestionIdx(0);
+  };
+
   if (loading) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
@@ -191,12 +197,22 @@ export const QuizModal: React.FC<QuizModalProps> = ({
                 ))}
               </div>
 
-              <button
-                onClick={onClose}
-                className="w-full rounded-xl bg-blue-600 hover:bg-blue-700 py-3 text-xs font-bold text-white shadow-xs transition-all cursor-pointer"
-              >
-                Back to Dashboard
-              </button>
+              <div className="flex flex-col sm:flex-row gap-3">
+                {!result.passed && (
+                  <button
+                    onClick={handleRetake}
+                    className="flex-1 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 py-3 text-xs font-bold text-amber-800 shadow-xs transition-all cursor-pointer"
+                  >
+                    Retake Assessment
+                  </button>
+                )}
+                <button
+                  onClick={onClose}
+                  className={`flex-1 rounded-xl ${result.passed ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'} py-3 text-xs font-bold text-white shadow-xs transition-all cursor-pointer`}
+                >
+                  {result.passed ? 'Continue Learning' : 'Back to Dashboard'}
+                </button>
+              </div>
             </div>
           ) : (
             /* Question Screen */

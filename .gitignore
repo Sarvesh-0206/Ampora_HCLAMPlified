@@ -14,10 +14,13 @@ build/
 frontend/dist/
 
 # Environment Variables
+.env
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
+frontend/.env
+frontend/.env.*
 
 # Logs
 npm-debug.log*

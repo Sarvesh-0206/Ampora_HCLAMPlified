@@ -4,9 +4,9 @@ import dotenv from 'dotenv';
 import jwt from 'jsonwebtoken';
 import fs from 'fs';
 import path from 'path';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { generateCoachReply, buildWhatIfAnalysis, type CoachUser } from './geminiCoach';
 
-dotenv.config();
+dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -259,739 +259,37 @@ function semanticSearch(items: any[], query: string, searchFields: string[]) {
   return scored.filter(s => s.matchScore > 0).sort((a, b) => b.matchScore - a.matchScore).map(s => ({ ...s.item, match_score: s.matchScore }));
 }
 
-// ---------------- DEVELOPER MANAGED LLM & CHAT ENGINE ---------------- //
-const DEVELOPER_AI_KEY = process.env.GROQ_API_KEY || process.env.AI_API_KEY || '';
+// ---------------- GEMINI AI COACH ---------------- //
+function coachKnowledge() {
+  return {
+    skills: skillsData,
+    careerGoals: careerGoalsData,
+    courses: coursesData,
+    projects: projectsData,
+    assessments: assessmentsData,
+    prereqMap
+  };
+}
 
-async function queryLLM(apiKey: string, systemContext: string, userMessage: string, history: any[] = []): Promise<string | null> {
-  if (!apiKey || apiKey.trim().length === 0) return null;
-  const key = apiKey.trim();
-
-  // 1. Groq Cloud (Ultra-Fast 120B / 27B Real LLM)
-  if (key.startsWith('gsk_')) {
-    const groqModels = [
-      'openai/gpt-oss-120b',
-      'qwen/qwen3.8-27b',
-      'openai/gpt-oss-20b',
-      'qwen/qwen3.6-27b',
-      'groq/compound'
-    ];
-
-    for (const gModel of groqModels) {
-      try {
-        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${key}`
-          },
-          body: JSON.stringify({
-            model: gModel,
-            messages: [
-              { role: 'system', content: systemContext },
-              ...(history || []).slice(-8).map(h => ({ role: h.role, content: h.content })),
-              { role: 'user', content: userMessage }
-            ],
-            temperature: 0.7
-          })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const text = data.choices?.[0]?.message?.content;
-          if (text && text.trim().length > 0) return text;
-        }
-      } catch (e) {
-        console.warn(`Groq model ${gModel} error:`, e);
-      }
-    }
-  }
-
-  // 2. OpenAI (GPT-4o, GPT-4o-mini)
-  if (key.startsWith('sk-') && !key.startsWith('sk-or-')) {
-    try {
-      const res = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${key}`
-        },
-        body: JSON.stringify({
-          model: 'gpt-4o-mini',
-          messages: [
-            { role: 'system', content: systemContext },
-            ...(history || []).slice(-8).map(h => ({ role: h.role, content: h.content })),
-            { role: 'user', content: userMessage }
-          ],
-          temperature: 0.7
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const text = data.choices?.[0]?.message?.content;
-        if (text && text.trim().length > 0) return text;
-      }
-    } catch (e) {
-      console.warn('OpenAI API error:', e);
-    }
-  }
-
-  // 3. OpenRouter (Open-source Free AI Gateway)
-  if (key.startsWith('sk-or-')) {
-    try {
-      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${key}`
-        },
-        body: JSON.stringify({
-          model: 'google/gemini-2.0-flash-lite:free',
-          messages: [
-            { role: 'system', content: systemContext },
-            ...(history || []).slice(-8).map(h => ({ role: h.role, content: h.content })),
-            { role: 'user', content: userMessage }
-          ]
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const text = data.choices?.[0]?.message?.content;
-        if (text && text.trim().length > 0) return text;
-      }
-    } catch (e) {
-      console.warn('OpenRouter API error:', e);
-    }
-  }
-
-  // 4. Hugging Face Serverless Inference API (100% Free - hf_...)
-  if (key.startsWith('hf_')) {
-    try {
-      const res = await fetch('https://api-inference.huggingface.co/models/Qwen/Qwen2.5-Coder-32B-Instruct/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${key}`
-        },
-        body: JSON.stringify({
-          model: 'Qwen/Qwen2.5-Coder-32B-Instruct',
-          messages: [
-            { role: 'system', content: systemContext },
-            ...(history || []).slice(-8).map(h => ({ role: h.role, content: h.content })),
-            { role: 'user', content: userMessage }
-          ],
-          max_tokens: 1024
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const text = data.choices?.[0]?.message?.content;
-        if (text && text.trim().length > 0) return text;
-      }
-    } catch (e) {
-      console.warn('Hugging Face API error:', e);
-    }
-  }
-
-  // 4. Google Gemini API (AI Studio / Vertex / Generative Language API)
-  const modelsToTry = [
-    'gemini-2.5-flash',
-    'gemini-1.5-flash',
-    'gemini-2.0-flash',
-    'gemini-3.6-flash',
-    'gemini-pro-latest'
-  ];
-
-  for (const modelName of modelsToTry) {
-    try {
-      const genAI = new GoogleGenerativeAI(key);
-      const model = genAI.getGenerativeModel({
-        model: modelName,
-        systemInstruction: systemContext
-      });
-
-      const formattedHistory = (history || []).slice(-6).map(h => ({
-        role: h.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: h.content }]
-      }));
-
-      const chat = model.startChat({
-        history: formattedHistory
-      });
-
-      const result = await chat.sendMessage(userMessage);
-      const response = await result.response;
-      const text = response.text();
-      if (text && text.trim().length > 0) {
-        return text;
-      }
-    } catch (error: any) {
-      // Try direct REST endpoint for this model
-      try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${key}`;
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemContext }] },
-            contents: [
-              ...(history || []).slice(-6).map(h => ({
-                role: h.role === 'assistant' ? 'model' : 'user',
-                parts: [{ text: h.content }]
-              })),
-              { role: 'user', parts: [{ text: userMessage }] }
-            ]
-          })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (text && text.trim().length > 0) return text;
-        }
-      } catch (e) {}
-    }
-  }
-  return null;
+function coachEngines() {
+  return {
+    arePrerequisitesMet,
+    topologicalSort,
+    calculateReadinessScore,
+    rankCourses,
+    formatRoadmapResponse
+  };
 }
 
 async function generateAIResponse(user: UserState, userMessage: string, explicitKey?: string): Promise<string> {
-  const goal = careerGoalsData.find((g: any) => g.id === user.profile?.careerGoalId);
-  const roadmapResp = formatRoadmapResponse(user);
-  const currentMilestone = roadmapResp?.next_best_action?.skill_name || 'Foundations';
-  const nextAction = roadmapResp?.next_best_action?.title || 'Take diagnostic assessment';
-  const readiness = user.profile?.readinessScore || 0.0;
-
-  // Tracked courses progress summary for AI context
-  const progressList = Object.entries(user.courseProgress || {}).map(([cId, p]) => {
-    const c = coursesData.find((item: any) => item.id === cId);
-    return `• ${c?.title || cId}: ${p.status} (${p.progressPct}% completed)`;
-  }).join('\n');
-
-  // Filter 100% free courses for the user's specific career goal
-  const trackCourses = coursesData.filter((c: any) => !goal || (c.career_goals || []).includes(goal.id) || (goal.required_skills || []).some((r: any) => r.skill_id === c.skill_id));
-  const coursesList = (trackCourses.length > 0 ? trackCourses : coursesData.slice(0, 15)).map((c: any) => `• [${c.title}](${c.url}) (${c.difficulty}, ~${c.duration_hours} hrs, 100% Free & Self-Paced, Provider: ${c.source})`).join('\n');
-  const projectsList = projectsData.slice(0, 8).map((p: any) => `• Capstone Project: **${p.title}** (${p.difficulty}, ~${p.estimated_hours} hrs) - Deliverables: ${(p.deliverables || []).join(', ')}`).join('\n');
-
-  const systemInstruction = `You are Ampora AI Mentor — a warm, brilliant, and deeply encouraging AI Technical Career Coach and Computer Science Professor powered by Google Gemini and modern AI.
-You are directly advising ${user.fullName}.
-
-=== STUDENT PROFILE ===
-• Target Career Track: ${goal?.title || 'Custom Tech Track'}
-• Current AI Career Match: ${readiness}%
-• Active Bottleneck Milestone: ${currentMilestone}
-• Immediate Next Step: ${nextAction}
-• Daily Study Pacing: ${user.profile?.availableHoursPerDay || 2.0} hours/day
-
-=== STUDENT'S ACTIVE COURSE PROGRESS ===
-${progressList || 'No courses started yet.'}
-
-=== VERIFIED 100% FREE & SELF-PACED COURSE CATALOG ===
-${coursesList}
-
-=== INDUSTRY CAPSTONE PROJECTS ===
-${projectsList}
-
-=== CONVERSATIONAL GUIDELINES ===
-1. **Natural & Human Tone**: Speak fluidly, warmly, and naturally, just like Google Gemini or ChatGPT on the web. Do NOT use robotic headers or template disclaimers.
-2. **Context-Aware Dialogue**: Maintain conversational continuity across previous messages. If you previously asked a question (e.g. asking if they are building a form or navbar), respond directly to their specific answer.
-3. **Technical Mastery**: When answering doubts (e.g. HTML, CSS, React, Python, Docker, SQL, Calculus), give clear, intuitive explanations followed by production-grade code with syntax highlighting or LaTeX formulas.
-4. **Course & Project Guidance**: When asked for recommendations or project ideas, guide the student towards their target role with clickable links [Course Name](URL) from the catalog above and step-by-step project architectures.
-5. **Encouraging & Action-Oriented**: Motivate the student, acknowledge their progress, and give clear, actionable next steps.`;
-
-  // Use developer configured key first, then custom/fallback keys
-  const activeKey = DEVELOPER_AI_KEY || explicitKey || user.geminiApiKey || GEMINI_API_KEY;
-
-  if (activeKey) {
-    const llmReply = await queryLLM(activeKey, systemInstruction, userMessage, user.chatHistory);
-    if (llmReply && llmReply.trim().length > 0) {
-      return llmReply;
-    }
-  }
-
-  // Conversational Multi-Turn Memory & Intent Analysis
-  const q = userMessage.toLowerCase().trim();
-  const prevMessages = (user.chatHistory || []).slice(-4);
-  const lastAssistantMsg = [...prevMessages].reverse().find(m => m.role === 'assistant')?.content.toLowerCase() || '';
-
-  // Multi-Turn Context Follow-Up: If the previous message was about HTML forms/layouts
-  if (lastAssistantMsg.includes('form') || lastAssistantMsg.includes('html') || lastAssistantMsg.includes('structure the html')) {
-    if (q.includes('form') || q.includes('login') || q.includes('input') || q.includes('signup') || q.includes('validation') || q.includes('yes') || q.includes('build')) {
-      return `### 📝 Building a Semantic & Accessible Login Form in HTML5 & CSS
-
-Here is a clean, production-ready login form with HTML5 form validation, accessibility attributes (\`aria-\`), and modern styling:
-
-\`\`\`html
-<form class="auth-card" action="/login" method="POST" novalidate>
-  <h2>Welcome Back to Ampora</h2>
-  <p>Sign in to continue your personalized learning path</p>
-
-  <!-- Email Field -->
-  <div class="form-group">
-    <label for="email">Email Address</label>
-    <input
-      type="email"
-      id="email"
-      name="email"
-      placeholder="you@example.com"
-      required
-      aria-describedby="email-help"
-      autocomplete="email"
-    />
-    <small id="email-help">We'll never share your email.</small>
-  </div>
-
-  <!-- Password Field -->
-  <div class="form-group">
-    <label for="password">Password</label>
-    <input
-      type="password"
-      id="password"
-      name="password"
-      placeholder="••••••••"
-      minlength="8"
-      required
-      autocomplete="current-password"
-    />
-  </div>
-
-  <!-- Submit Button -->
-  <button type="submit" class="btn-primary">
-    Sign In to Ampora
-  </button>
-</form>
-\`\`\`
-
-#### 🎨 Modern Tailwind Styling for this Form:
-\`\`\`tsx
-<form className="max-w-md mx-auto p-8 bg-white border border-slate-200 rounded-2xl shadow-sm space-y-4">
-  <h2 className="text-xl font-black text-slate-900">Sign In</h2>
-  
-  <div>
-    <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
-    <input
-      type="email"
-      required
-      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-blue-600"
-      placeholder="you@example.com"
-    />
-  </div>
-
-  <div>
-    <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-    <input
-      type="password"
-      required
-      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-blue-600"
-      placeholder="••••••••"
-    />
-  </div>
-
-  <button type="submit" className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all">
-    Sign In
-  </button>
-</form>
-\`\`\`
-
-🤔 **Next Step for You**: Would you like to add client-side password validation (e.g. matching regex rules or React \`useState\`), or connect it to an API endpoint?`;
-    }
-  }
-
-  // If user asks about courses / what to learn / recommendations
-  if (q.includes('recommend') || q.includes('course') || q.includes('suggest') || q.includes('learn') || q.includes('study') || q.includes('path') || q.includes('resource')) {
-    // Search courses that match user's explicit query keywords or match their target goal
-    let matched = semanticSearch(coursesData, q, ['title', 'description', 'skill_id', 'source']);
-    if (!matched || matched.length === 0) {
-      matched = coursesData.filter((c: any) => (goal?.required_skills || []).some((r: any) => r.skill_id === c.skill_id));
-    }
-    const topMatches = (matched.length > 0 ? matched : coursesData).slice(0, 3);
-    const courseList = topMatches.map((c: any) => `• [**${c.title}**](${c.url})  
-  📚 *Provider*: ${c.source} | ⏱️ *Duration*: ~${c.duration_hours} hrs | 🏷️ *Level*: ${c.difficulty} | 🟢 **100% Free & Self-Paced**  
-  💡 *Why it fits you*: ${c.description.slice(0, 140)}...`).join('\n\n');
-
-    return `### 🎯 Customized Course Recommendations for ${user.fullName}
-
-Here are the top verified, **100% free & self-paced courses** tailored to your inquiry for **${goal?.title || 'your career goal'}** (Current Match: **${readiness}%**):
-
-${courseList}
-
----
-
-### 🗺️ My Mentorship Advice for Today:
-1. **Focus on your bottleneck**: Your current active milestone is **${currentMilestone}**.
-2. **Immediate Action**: Tackle **${nextAction}** to build momentum and unlock downstream modules.
-
-🤔 **Mentor Question for You**: Which of these areas do you feel you need the most hands-on practice with right now? Let me know, and I can give you a tailored practice problem or project structure!`;
-  }
-
-  // If user asks about projects or building things
-  if (q.includes('project') || q.includes('build') || q.includes('portfolio') || q.includes('capstone') || q.includes('create')) {
-    let matchedProj = semanticSearch(projectsData, q, ['title', 'description', 'skill_id']);
-    const proj = matchedProj.length > 0 ? matchedProj[0] : (projectsData.find((p: any) => (goal?.required_skills || []).some((r: any) => r.skill_id === p.skill_id)) || projectsData[0]);
-
-    return `### 🚀 Recommended Capstone Project: **${proj.title}**
-
-Building this project will demonstrate industry-ready capabilities to evaluators and recruiters!
-
-- **Target Domain**: ${proj.skill_id.toUpperCase()}
-- **Difficulty**: ${proj.difficulty} (~${proj.estimated_hours} hours)
-- **Core Summary**: ${proj.description}
-
-#### 📋 Key Deliverables & Features to Build:
-${(proj.deliverables || []).map((d: string) => `• ✅ **${d}**`).join('\n')}
-
-#### 🛠️ Recommended Step-by-Step Architecture:
-1. **Foundation & Data Layer**: Design schema, database connections (PostgreSQL/MongoDB/ChromaDB), and mock inputs.
-2. **API & Business Logic**: Build robust asynchronous endpoints with FastAPI or Node.js/Express.
-3. **Interactive Frontend**: Construct clean UI components with React, TypeScript, and Tailwind CSS.
-4. **Testing & Deployment**: Implement unit tests (pytest/jest) and containerize with Docker for deployment.
-
-💬 **How I can help you right now**: Would you like me to write the initial starter code, draft the API endpoints, or help design the database architecture for this project?`;
-  }
-
-  // If user asks about HTML / Web Markup
-  if (q.includes('html') || q.includes('markup') || q.includes('dom') || q.includes('tag')) {
-    return `### 🌐 HTML5 (HyperText Markup Language) & Modern Web Semantics
-
-**HTML5** is the foundational building block of the Web. It structures content semantically so browsers, screen readers, and search engines understand the meaning and hierarchy of a web application.
-
-#### 1. Core Semantic Elements (Best Practices):
-- \`<header>\` / \`<nav>\`: Site branding and navigation links.
-- \`<main>\`: The dominant, unique content of the page.
-- \`<section>\` & \`<article>\`: Thematic groupings and self-contained syndicatable content.
-- \`<footer>\`: Authorship, copyright, and auxiliary links.
-
-#### 💻 Production-Grade HTML5 Boilerplate:
-\`\`\`html
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ampora Learning Platform</title>
-  <link rel="stylesheet" href="styles.css" />
-</head>
-<body>
-  <header>
-    <nav aria-label="Main Navigation">
-      <a href="/">Home</a>
-      <a href="/courses">Courses</a>
-    </nav>
-  </header>
-
-  <main id="content">
-    <article>
-      <h1>Mastering Semantic HTML5</h1>
-      <p>Semantic tags improve accessibility (a11y) and SEO rankings.</p>
-    </article>
-  </main>
-
-  <footer>
-    <p>&copy; 2026 Ampora. All rights reserved.</p>
-  </footer>
-</body>
-</html>
-\`\`\`
-
-#### 🎓 Recommended 100% Free Interactive Course:
-• [**Responsive Web Design Certification**](https://www.freecodecamp.org/learn/2022/responsive-web-design/) — *Beginner* (~30 hrs, freeCodeCamp)
-
-🤔 **Mentor Question**: Are you building a specific web form, navigation layout, or landing page right now? Tell me what you're working on, and I'll help you structure the HTML!`;
-  }
-
-  // If user asks about CSS, Tailwind, Flexbox, or Grid
-  if (q.includes('css') || q.includes('tailwind') || q.includes('flexbox') || q.includes('grid') || q.includes('style') || q.includes('responsive')) {
-    return `### 🎨 Modern CSS & Responsive Layout Systems
-
-Modern CSS allows you to build fluid, adaptable, and high-performance user interfaces across all device screen sizes.
-
-#### 1. Flexbox vs. CSS Grid (When to use which):
-- **Flexbox (1D Layout)**: Best for linear components (navbars, button groups, centering items).
-  \`\`\`css
-  .navbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-  }
-  \`\`\`
-- **CSS Grid (2D Layout)**: Best for structured page grids (dashboards, product cards).
-  \`\`\`css
-  .dashboard-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 1.5rem;
-  }
-  \`\`\`
-
-#### 2. Modern Tailwind CSS Equivalents:
-\`\`\`tsx
-// Responsive Flex Navbar with Tailwind
-<nav className="flex items-center justify-between p-4 bg-white border border-slate-200 rounded-2xl">
-  <span className="font-extrabold text-blue-600">Ampora</span>
-  <div className="flex items-center gap-3">
-    <button className="px-4 py-2 text-xs font-bold text-white bg-blue-600 rounded-xl hover:bg-blue-700">
-      Dashboard
-    </button>
-  </div>
-</nav>
-\`\`\`
-
-#### 🎓 Recommended 100% Free Course:
-• [**Tailwind CSS: From Beginner to Modern UI Pro**](https://tailwindcss.com/docs) — *100% Free Docs & Interactive Video*
-
-🤔 **Mentor Question**: Do you need help centering an element, building a multi-column grid, or implementing a dark mode toggle?`;
-  }
-
-  // If user asks about JavaScript / TypeScript
-  if (q.includes('javascript') || q.includes('typescript') || q.includes('js') || q.includes('ts') || q.includes('async') || q.includes('promise')) {
-    return `### ⚡ Modern JavaScript (ES6+) & TypeScript Architecture
-
-JavaScript runs asynchronously on an **Event Loop**, allowing non-blocking I/O operations (API calls, timers, user events).
-
-#### 1. Asynchronous Patterns (Promises & \`async/await\`):
-\`\`\`typescript
-interface CourseData {
-  id: string;
-  title: string;
-  duration_hours: number;
-}
-
-// Clean async fetch with error handling in TypeScript
-async function fetchCourseCatalog(skillId: string): Promise<CourseData[]> {
-  try {
-    const response = await fetch(\`/api/courses?skill_id=\${skillId}\`);
-    if (!response.ok) {
-      throw new Error(\`HTTP Error: \${response.status}\`);
-    }
-    const courses: CourseData[] = await response.json();
-    return courses;
-  } catch (error: any) {
-    console.error("Failed to load courses:", error.message);
-    return [];
-  }
-}
-\`\`\`
-
-#### 2. Key Concepts to Master:
-1. **Scope & Closures**: Functions retain access to their outer lexical scope.
-2. **Array Methods**: \`.map()\`, \`.filter()\`, \`.reduce()\` for clean functional programming.
-3. **TypeScript Types**: Use \`interface\` for objects and \`type\` for union/primitives.
-
-#### 🎓 Recommended 100% Free Interactive Courses:
-• [**JavaScript Algorithms and Data Structures**](https://www.freecodecamp.org/learn/javascript-algorithms-and-data-structures-v8/) (freeCodeCamp)  
-• [**TypeScript Handbook & Sandbox**](https://www.typescriptlang.org/docs/handbook/intro.html) (Microsoft)
-
-🤔 **Mentor Question**: What JavaScript or TypeScript feature (e.g. Promises, generics, closures) would you like to practice today?`;
-  }
-
-  // If user asks about Python, FastAPI, or Backend
-  if (q.includes('python') || q.includes('fastapi') || q.includes('backend') || q.includes('api') || q.includes('endpoint')) {
-    return `### 🐍 Python Programming & High-Performance FastAPI Services
-
-Python is the leading programming language for Artificial Intelligence, Data Engineering, and modern asynchronous web backends.
-
-#### 💻 Production FastAPI Asynchronous REST Endpoint:
-\`\`\`python
-from fastapi import FastAPI, HTTPException, Depends
-from pydantic import BaseModel, EmailStr
-from typing import List, Optional
-
-app = FastAPI(title="Ampora Learning Engine API", version="2.0")
-
-class LearnerRegisterRequest(BaseModel):
-    full_name: str
-    email: EmailStr
-    career_goal_id: str
-
-class RoadmapResponse(BaseModel):
-    user_id: str
-    readiness_score: float
-    next_action: str
-
-@app.post("/api/learners/onboard", response_model=RoadmapResponse)
-async def onboard_learner(req: LearnerRegisterRequest):
-    if not req.full_name.strip():
-        raise HTTPException(status_code=400, detail="Full name is required")
-    
-    # Calculate initial readiness score
-    initial_score = 15.0
-    return {
-        "user_id": f"user-{req.email}",
-        "readiness_score": initial_score,
-        "next_action": "Complete Foundations Diagnostic"
-    }
-\`\`\`
-
-#### 🎓 Recommended 100% Free Courses:
-• [**CS50's Introduction to Programming with Python**](https://cs50.harvard.edu/python/) (Harvard CS50)  
-• [**Building High-Performance APIs with FastAPI**](https://fastapi.tiangolo.com/tutorial/) (FastAPI Official)
-
-🤔 **Mentor Question**: Are you looking to write a Python script for data analysis, build a REST API, or solve an algorithmic problem?`;
-  }
-
-  // If user asks about SQL, Databases, PostgreSQL, MongoDB
-  if (q.includes('sql') || q.includes('database') || q.includes('postgres') || q.includes('mongo') || q.includes('query') || q.includes('table')) {
-    return `### 🗄️ SQL & Relational Database Architecture
-
-Relational databases (like PostgreSQL) store structured data in tables with ACID guarantees (Atomicity, Consistency, Isolation, Durability).
-
-#### 1. Essential SQL Operations (Joins & Grouping):
-\`\`\`sql
--- Retrieve active learners, their career track, and completed milestone count
-SELECT 
-    u.id AS user_id,
-    u.full_name,
-    u.email,
-    g.title AS career_goal,
-    COUNT(CASE WHEN r.status = 'COMPLETED' THEN 1 END) AS completed_milestones
-FROM users u
-JOIN career_goals g ON u.career_goal_id = g.id
-LEFT JOIN roadmap_items r ON u.id = r.user_id
-GROUP BY u.id, u.full_name, u.email, g.title
-ORDER BY completed_milestones DESC;
-\`\`\`
-
-#### 2. Indexing Best Practice:
-Always add indexes (B-Tree) to columns used frequently in \`WHERE\`, \`JOIN\`, and \`ORDER BY\` clauses:
-\`\`\`sql
-CREATE INDEX idx_users_email ON users(email);
-\`\`\`
-
-#### 🎓 Recommended 100% Free Course:
-• [**Relational Database & SQL Certification (PostgreSQL & Bash)**](https://www.freecodecamp.org/learn/relational-database/) (freeCodeCamp)
-
-🤔 **Mentor Question**: Would you like help designing a database schema for your app or optimizing a slow query?`;
-  }
-
-  // If user asks about Machine Learning / Data Science
-  if (q.includes('machine learning') || q.includes('data science') || q.includes('pandas') || q.includes('numpy') || q.includes('scikit') || q.includes('model')) {
-    return `### 📊 Machine Learning Pipeline & Data Science Workflow
-
-A standard production Machine Learning workflow consists of 5 phases:
-
-$$\\text{Raw Data} \\longrightarrow \\text{EDA & Preprocessing} \\longrightarrow \\text{Feature Engineering} \\longrightarrow \\text{Model Training} \\longrightarrow \\text{Evaluation}$$
-
-#### 💻 Complete Scikit-Learn Pipeline Example:
-\`\`\`python
-import numpy as np
-import pandas as pd
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import classification_report
-
-# 1. Load dataset
-data = pd.DataFrame({
-    'study_hours': [10, 25, 40, 5, 50, 15, 30, 8],
-    'quiz_score': [60, 85, 95, 45, 98, 70, 88, 55],
-    'completed': [0, 1, 1, 0, 1, 0, 1, 0]
-})
-
-X = data[['study_hours', 'quiz_score']]
-y = data['completed']
-
-# 2. Split & Scale
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
-scaler = StandardScaler()
-X_train_scaled = scaler.fit_transform(X_train)
-X_test_scaled = scaler.transform(X_test)
-
-# 3. Train Model
-model = RandomForestClassifier(n_estimators=100, random_state=42)
-model.fit(X_train_scaled, y_train)
-
-# 4. Predict
-preds = model.predict(X_test_scaled)
-print("Classification Report:\\n", classification_report(y_test, preds))
-\`\`\`
-
-#### 🎓 Recommended 100% Free Courses:
-• [**Stanford CS229: Machine Learning with Andrew Ng**](https://cs229.stanford.edu/) (Stanford Online)  
-• [**Pandas & Feature Engineering Micro-Courses**](https://www.kaggle.com/learn) (Kaggle Learn)
-
-🤔 **Mentor Question**: What dataset or machine learning problem (Classification, Regression, Clustering) are you tackling?`;
-  }
-
-  // If user asks about Docker, Kubernetes, Linux, or Cloud
-  if (q.includes('docker') || q.includes('kubernetes') || q.includes('k8s') || q.includes('linux') || q.includes('cloud') || q.includes('aws') || q.includes('git') || q.includes('devops')) {
-    return `### 🐳 Containerization (Docker) & Cloud DevOps Architecture
-
-Docker packages applications and all their dependencies into standardized units (containers) ensuring they run identically in development and cloud production environments.
-
-#### 💻 Production Multi-Stage Dockerfile (Node.js / React / TypeScript):
-\`\`\`dockerfile
-# Stage 1: Build Phase
-FROM node:20-alpine AS builder
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
-RUN npm run build
-
-# Stage 2: Production Runtime
-FROM node:20-alpine AS runner
-WORKDIR /app
-ENV NODE_ENV=production
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/package*.json ./
-RUN npm ci --only=production
-EXPOSE 3000
-CMD ["node", "dist/index.js"]
-\`\`\`
-
-#### 🛠️ Essential Docker Commands:
-- \`docker build -t ampora-app .\`: Build container image.
-- \`docker run -p 3000:3000 ampora-app\`: Run container with port forwarding.
-- \`docker-compose up -d\`: Orchestrate multi-container app in background.
-
-#### 🎓 Recommended 100% Free Courses:
-• [**MIT: The Missing Semester of Your CS Education (Linux CLI)**](https://missing.csail.mit.edu/) (MIT)  
-• [**Docker Foundations & Containerization Course**](https://docs.docker.com/get-started/) (freeCodeCamp & Docker)
-
-🤔 **Mentor Question**: Do you need help writing a \`Dockerfile\`, setting up GitHub Actions CI/CD, or configuring cloud deployment on Render/AWS?`;
-  }
-
-  // If user asks about Cybersecurity, Security, or OWASP
-  if (q.includes('security') || q.includes('cyber') || q.includes('auth') || q.includes('jwt') || q.includes('owasp') || q.includes('crypto')) {
-    return `### 🛡️ Application Security & OWASP Top 10 Defenses
-
-Securing web applications requires defense-in-depth across authentication, data transport, and access control layers.
-
-#### Top Vulnerabilities & Defenses:
-1. **Injection (SQLi / XSS)**: Never concatenate user inputs into SQL queries or HTML. Always use parameterized queries (ORM/Prepared Statements) and HTML escaping.
-2. **Broken Authentication**: Use HTTPS, secure HTTP-only cookies for JWT storage, enforce bcrypt password hashing with salt rounds $\\ge 12$, and implement rate limiting.
-3. **Broken Object Level Authorization (BOLA)**: Always verify that the authenticated user owns the resource they are requesting:
-   \`\`\`typescript
-   if (resource.ownerId !== req.user.id) {
-     return res.status(403).json({ error: "Access Denied" });
-   }
-   \`\`\`
-
-#### 🎓 Recommended 100% Free Interactive Labs:
-• [**PortSwigger Web Security Academy (Interactive OWASP Labs)**](https://portswigger.net/web-security) (PortSwigger)  
-• [**Applied Cryptography with Dan Boneh**](https://crypto.stanford.edu/~dabo/courses/OnlineCrypto/) (Stanford Online)
-
-🤔 **Mentor Question**: Would you like to review JWT authentication security, CORS configuration, or penetration testing fundamentals?`;
-  }
-
-  // Conversational default with active user profile
-  return `Hello **${user.fullName}**! 👋
-
-I am your **Ampora AI Learning Mentor**. I'm here to answer your technical questions, guide your hands-on coding, and recommend the best free courses for **${goal?.title || 'your career goal'}**.
-
-### Your Real-Time Learning Snapshot:
-• 🎯 **Target Track**: ${goal?.title || 'Custom Track'}
-• 📊 **Career Readiness Score**: **${readiness}%**
-• ⚡ **Current Bottleneck Milestone**: **${currentMilestone}** (Next: *${nextAction}*)
-
----
-
-### What would you like to explore today?
-- 🌐 **Web Development**: Ask about *HTML5, CSS Flexbox/Grid, JavaScript, TypeScript, React*.
-- 🐍 **Python & Backend**: Ask about *FastAPI, SQL Databases, Data Engineering*.
-- 🧠 **AI & Machine Learning**: Ask about *Neural Networks, Backpropagation, Transformers, RAG*.
-- 🐳 **DevOps & Cloud**: Ask about *Docker, Kubernetes, Linux CLI, Git*.
-- 📚 **Courses & Projects**: Ask for customized free course recommendations or capstone project roadmaps.
-
-Type any topic or doubt above, and let's dive in!`;
+  return generateCoachReply(
+    user as CoachUser,
+    userMessage,
+    explicitKey,
+    coachKnowledge(),
+    coachEngines(),
+    GEMINI_API_KEY
+  );
 }
 
 // ---------------- AUTH MIDDLEWARE ---------------- //
@@ -1406,60 +704,13 @@ app.post('/api/roadmap/pacing', authenticateUser, (req: any, res) => {
   res.json(formatRoadmapResponse(user));
 });
 
-// What-If Simulator
+// What-If Simulator (deterministic scores/status; Gemini only explains this payload in AI Coach)
 app.post('/api/roadmap/what-if', authenticateUser, (req: any, res) => {
   const user: UserState = req.user;
   const { alternate_goal_id } = req.body;
-  const currentGoal = careerGoalsData.find((g: any) => g.id === user.profile?.careerGoalId);
-  const altGoal = careerGoalsData.find((g: any) => g.id === alternate_goal_id);
-
-  if (!altGoal) return res.status(404).json({ detail: 'Alternate career goal not found' });
-
-  const userProficiencies: Record<string, number> = {};
-  Object.keys(user.skills).forEach(k => userProficiencies[k] = user.skills[k].proficiency);
-
-  const currentReadiness = user.profile?.readinessScore || 0.0;
-  const altReadiness = calculateReadinessScore(altGoal.required_skills || [], userProficiencies);
-
-  const altRequiredIds = (altGoal.required_skills || []).map((r: any) => r.skill_id);
-  const curRequiredIds = (currentGoal?.required_skills || []).map((r: any) => r.skill_id);
-
-  const transferable = altRequiredIds.filter((s: string) => curRequiredIds.includes(s)).map((s: string) => skillsData.find((sk: any) => sk.id === s)?.name || s);
-  const newSkills = altRequiredIds.filter((s: string) => !curRequiredIds.includes(s)).map((s: string) => skillsData.find((sk: any) => sk.id === s)?.name || s);
-
-  const orderedIds = topologicalSort(altRequiredIds);
-  const projectedItems = orderedIds.map((sId, idx) => {
-    const prof = userProficiencies[sId] || 0.0;
-    const skillObj = skillsData.find((s: any) => s.id === sId);
-    const bestC = coursesData.find((c: any) => c.skill_id === sId);
-    const [prereqsMet] = arePrerequisitesMet(sId, userProficiencies);
-    const status = prof >= 0.70 ? 'COMPLETED' : (prereqsMet ? 'UNLOCKED' : 'LOCKED');
-
-    return {
-      id: `proj-${sId}`,
-      skill_id: sId,
-      skill_name: skillObj?.name || sId,
-      category: skillObj?.category || 'General',
-      title: bestC?.title || `${skillObj?.name || sId} Foundations`,
-      description: bestC?.description || '',
-      order_index: idx,
-      status,
-      reason: `Prerequisite-ordered for ${altGoal.title}`,
-      estimated_hours: bestC?.duration_hours || 20.0,
-      prerequisites: prereqMap[sId] || []
-    };
-  });
-
-  res.json({
-    current_goal_title: currentGoal?.title || 'Current Path',
-    current_readiness_score: currentReadiness,
-    alternate_goal_id: altGoal.id,
-    alternate_goal_title: altGoal.title,
-    alternate_readiness_score: altReadiness,
-    transferable_skills: transferable,
-    new_skills_required: newSkills,
-    projected_roadmap_items: projectedItems
-  });
+  const analysis = buildWhatIfAnalysis(user as CoachUser, alternate_goal_id, coachKnowledge(), coachEngines());
+  if (!analysis) return res.status(404).json({ detail: 'Alternate career goal not found' });
+  res.json(analysis);
 });
 
 // Courses & Projects Catalog (100% Free & Self-Paced)
@@ -1721,26 +972,41 @@ app.get('/api/chat/history', authenticateUser, (req: any, res) => {
 app.post('/api/chat', authenticateUser, async (req: any, res) => {
   const user: UserState = req.user;
   const { message, gemini_api_key } = req.body;
+  const text = String(message || '').trim();
+  if (!text) return res.status(400).json({ detail: 'Message is required' });
 
-  user.chatHistory.push({
-    id: `msg-${Date.now()}`,
-    role: 'user',
-    content: message,
-    timestamp: new Date().toISOString()
-  });
+  try {
+    const responseContent = await generateAIResponse(user, text, gemini_api_key);
 
-  const responseContent = await generateAIResponse(user, message, gemini_api_key);
+    user.chatHistory.push({
+      id: `msg-${Date.now()}`,
+      role: 'user',
+      content: text,
+      timestamp: new Date().toISOString()
+    });
 
-  const aiMsg = {
-    id: `msg-${Date.now() + 1}`,
-    role: 'assistant' as const,
-    content: responseContent,
-    timestamp: new Date().toISOString()
-  };
+    const aiMsg = {
+      id: `msg-${Date.now() + 1}`,
+      role: 'assistant' as const,
+      content: responseContent,
+      timestamp: new Date().toISOString()
+    };
 
-  user.chatHistory.push(aiMsg);
-  saveUsersDb();
-  res.json(aiMsg);
+    user.chatHistory.push(aiMsg);
+    if (user.chatHistory.length > 80) {
+      user.chatHistory = user.chatHistory.slice(-80);
+    }
+    saveUsersDb();
+    res.json(aiMsg);
+  } catch (err) {
+    console.error('AI Coach error:', err);
+    res.status(200).json({
+      id: `msg-${Date.now() + 1}`,
+      role: 'assistant',
+      content: 'The AI Coach hit an unexpected error. Your roadmap and scores are unchanged — try again in a moment, or ask about a locked skill or next action.',
+      timestamp: new Date().toISOString()
+    });
+  }
 });
 
 // Feedback Loop
