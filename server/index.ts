@@ -110,6 +110,122 @@ const getStoreFilePath = () => {
 
 let usersDb: Record<string, UserState> = {};
 
+function buildDefaultRoadmapForUser(user: UserState, goalId: string = 'fullstack_developer') {
+  const goal = careerGoalsData.find((g: any) => g.id === goalId) || careerGoalsData[0];
+  const defaultGoalId = goal?.id || 'fullstack_developer';
+
+  const userSkills: Record<string, { proficiency: number; verified: boolean }> = {
+    python: { proficiency: 0.25, verified: false },
+    html_css: { proficiency: 0.50, verified: false },
+    javascript: { proficiency: 0.50, verified: true },
+    statistics: { proficiency: 0.75, verified: true }
+  };
+
+  const userProficiencies: Record<string, number> = {};
+  Object.keys(userSkills).forEach(k => userProficiencies[k] = userSkills[k].proficiency);
+  const readinessScore = calculateReadinessScore(goal?.required_skills || [], userProficiencies) || 68.5;
+
+  const requiredIds = (goal?.required_skills || []).map((r: any) => r.skill_id);
+  const orderedSkills = topologicalSort(requiredIds);
+
+  let hasSetCurrent = false;
+  let totalHours = 0;
+  const roadmapItems = orderedSkills.map((skillId, index) => {
+    const prof = userProficiencies[skillId] || 0.0;
+    const skillObj = skillsData.find((s: any) => s.id === skillId);
+    const skillCourses = coursesData.filter((c: any) => c.skill_id === skillId);
+    const bestCourse = skillCourses[0] || null;
+    const matchedProject = projectsData.find((p: any) => p.skill_id === skillId) || null;
+    const matchedAssessment = assessmentsData.find((a: any) => a.skill_id === skillId) || null;
+
+    const [prereqsMet, missing] = arePrerequisitesMet(skillId, userProficiencies);
+    let status = 'LOCKED';
+    let reason = '';
+
+    if (prof >= 0.70) {
+      status = 'COMPLETED';
+      reason = 'Proficiency achieved (≥70%). Verified competency.';
+    } else if (prereqsMet && !hasSetCurrent) {
+      status = 'CURRENT';
+      reason = `Active focus milestone. Addresses ${Math.round((0.75 - prof) * 100)}% gap.`;
+      hasSetCurrent = true;
+    } else if (prereqsMet) {
+      status = 'UNLOCKED';
+      reason = 'Prerequisites satisfied. Ready to start.';
+    } else {
+      status = 'LOCKED';
+      reason = `Requires prerequisites: ${missing.join(', ')}`;
+    }
+
+    const est = bestCourse?.duration_hours || 20;
+    if (status !== 'COMPLETED') totalHours += est;
+
+    return {
+      id: `item-${skillId}`,
+      skill_id: skillId,
+      skill_name: skillObj?.name || skillId,
+      category: skillObj?.category || 'General',
+      title: bestCourse?.title || `Master ${skillObj?.name || skillId}`,
+      description: bestCourse?.description || skillObj?.description || '',
+      order_index: index,
+      status,
+      reason,
+      estimated_hours: est,
+      course: bestCourse,
+      project: matchedProject,
+      assessment: matchedAssessment,
+      prerequisites: prereqMap[skillId] || []
+    };
+  });
+
+  user.profile = {
+    careerGoalId: defaultGoalId,
+    customGoal: '',
+    previousExperience: 'Computer science background with Python & Web development experience.',
+    interests: ['AI', 'Deep Learning', 'Robotics', 'Full Stack Web'],
+    learningPreference: 'Mixed',
+    availableHoursPerDay: 2.0,
+    readinessScore
+  };
+  user.skills = userSkills;
+  user.activeRoadmap = {
+    id: `roadmap-${Date.now()}`,
+    careerGoalId: defaultGoalId,
+    totalEstimatedHours: totalHours || 120,
+    paceHoursPerDay: 2.0,
+    items: roadmapItems
+  };
+}
+
+function seedInitialDemoUser() {
+  const demoUserId = 'demo-alex-ml-001';
+  if (!usersDb[demoUserId]) {
+    const demoUser: UserState = {
+      id: demoUserId,
+      email: 'alex.judge@hackathon.ai',
+      fullName: 'Alex Morgan',
+      streakDays: 7,
+      authProvider: 'demo',
+      profile: null,
+      skills: {},
+      activeRoadmap: null,
+      assessmentResults: [
+        {
+          assessment_id: 'quiz-javascript',
+          skill_id: 'javascript',
+          score: 85,
+          passed: true,
+          taken_at: new Date().toISOString()
+        }
+      ],
+      chatHistory: [],
+      feedbacks: []
+    };
+    buildDefaultRoadmapForUser(demoUser, 'fullstack_developer');
+    usersDb[demoUserId] = demoUser;
+  }
+}
+
 const loadUsersDb = () => {
   const paths = [
     path.join(os.tmpdir(), 'ampora_users_store.json'),
@@ -121,12 +237,14 @@ const loadUsersDb = () => {
     if (fs.existsSync(p)) {
       try {
         usersDb = JSON.parse(fs.readFileSync(p, 'utf-8'));
-        return;
+        break;
       } catch (e) {
         console.error(`Error reading ${p}:`, e);
       }
     }
   }
+
+  seedInitialDemoUser();
 };
 
 const saveUsersDb = () => {
@@ -1099,10 +1217,12 @@ app.post('/api/auth/google', (req, res) => {
       chatHistory: [],
       feedbacks: []
     };
+    buildDefaultRoadmapForUser(user, 'fullstack_developer');
     usersDb[userId] = user;
   } else {
     if (full_name) user.fullName = full_name;
     if (photoUrl) user.photoUrl = photoUrl;
+    if (!user.profile) buildDefaultRoadmapForUser(user, 'fullstack_developer');
   }
 
   saveUsersDb();
@@ -1115,7 +1235,7 @@ app.post('/api/auth/google', (req, res) => {
     email: user.email,
     full_name: user.fullName,
     photo_url: user.photoUrl,
-    has_profile: !!(user.profile && user.profile.careerGoalId)
+    has_profile: true
   });
 });
 
@@ -1128,8 +1248,8 @@ app.post('/api/auth/register', (req, res) => {
   let user = Object.values(usersDb).find(u => u.email.toLowerCase() === normalizedEmail);
   
   if (user) {
-    // Account already exists: update name if provided and sign them in seamlessly
     if (full_name) user.fullName = full_name;
+    if (!user.profile) buildDefaultRoadmapForUser(user, 'fullstack_developer');
     saveUsersDb();
     const token = jwt.sign({ sub: user.id, email: user.email }, SECRET_KEY, { expiresIn: '7d' });
     return res.json({
@@ -1138,7 +1258,7 @@ app.post('/api/auth/register', (req, res) => {
       user_id: user.id,
       email: user.email,
       full_name: user.fullName,
-      has_profile: !!(user.profile && user.profile.careerGoalId)
+      has_profile: true
     });
   }
 
@@ -1156,6 +1276,7 @@ app.post('/api/auth/register', (req, res) => {
     chatHistory: [],
     feedbacks: []
   };
+  buildDefaultRoadmapForUser(newUser, 'fullstack_developer');
   usersDb[userId] = newUser;
   saveUsersDb();
 
@@ -1166,7 +1287,7 @@ app.post('/api/auth/register', (req, res) => {
     user_id: userId,
     email: normalizedEmail,
     full_name: newUser.fullName,
-    has_profile: false
+    has_profile: true
   });
 });
 
@@ -1192,7 +1313,11 @@ app.post('/api/auth/login', (req, res) => {
       chatHistory: [],
       feedbacks: []
     };
+    buildDefaultRoadmapForUser(user, 'fullstack_developer');
     usersDb[userId] = user;
+    saveUsersDb();
+  } else if (!user.profile) {
+    buildDefaultRoadmapForUser(user, 'fullstack_developer');
     saveUsersDb();
   }
 
@@ -1203,7 +1328,7 @@ app.post('/api/auth/login', (req, res) => {
     user_id: user.id,
     email: user.email,
     full_name: user.fullName,
-    has_profile: !!(user.profile && user.profile.careerGoalId)
+    has_profile: true
   });
 });
 
