@@ -197,35 +197,6 @@ function buildDefaultRoadmapForUser(user: UserState, goalId: string = 'fullstack
   };
 }
 
-function seedInitialDemoUser() {
-  const demoUserId = 'demo-alex-ml-001';
-  if (!usersDb[demoUserId]) {
-    const demoUser: UserState = {
-      id: demoUserId,
-      email: 'alex.judge@hackathon.ai',
-      fullName: 'Alex Morgan',
-      streakDays: 7,
-      authProvider: 'demo',
-      profile: null,
-      skills: {},
-      activeRoadmap: null,
-      assessmentResults: [
-        {
-          assessment_id: 'quiz-javascript',
-          skill_id: 'javascript',
-          score: 85,
-          passed: true,
-          taken_at: new Date().toISOString()
-        }
-      ],
-      chatHistory: [],
-      feedbacks: []
-    };
-    buildDefaultRoadmapForUser(demoUser, 'fullstack_developer');
-    usersDb[demoUserId] = demoUser;
-  }
-}
-
 const loadUsersDb = () => {
   const paths = [
     path.join(os.tmpdir(), 'ampora_users_store.json'),
@@ -236,15 +207,17 @@ const loadUsersDb = () => {
   for (const p of paths) {
     if (fs.existsSync(p)) {
       try {
-        usersDb = JSON.parse(fs.readFileSync(p, 'utf-8'));
+        const loaded = JSON.parse(fs.readFileSync(p, 'utf-8'));
+        if (loaded && typeof loaded === 'object') {
+          delete loaded['demo-alex-ml-001'];
+          usersDb = loaded;
+        }
         break;
       } catch (e) {
         console.error(`Error reading ${p}:`, e);
       }
     }
   }
-
-  seedInitialDemoUser();
 };
 
 const saveUsersDb = () => {
@@ -1156,21 +1129,35 @@ function authenticateUser(req: Request, res: Response, next: any) {
     const token = authHeader.substring(7);
     try {
       const decoded: any = jwt.verify(token, SECRET_KEY);
-      const user = usersDb[decoded.sub];
+      let user = usersDb[decoded.sub];
+      
+      // Hydrate state dynamically for serverless execution environments
+      if (!user && decoded.email) {
+        user = {
+          id: decoded.sub,
+          email: decoded.email,
+          fullName: decoded.fullName || decoded.email.split('@')[0],
+          photoUrl: decoded.photoUrl,
+          streakDays: 1,
+          profile: null,
+          skills: {},
+          activeRoadmap: null,
+          assessmentResults: [],
+          chatHistory: [],
+          feedbacks: []
+        };
+        buildDefaultRoadmapForUser(user, decoded.careerGoalId || 'fullstack_developer');
+        usersDb[decoded.sub] = user;
+        saveUsersDb();
+      }
+
       if (user) {
         (req as any).user = user;
         return next();
       }
     } catch (e) {
-      // invalid token
+      // invalid or expired token
     }
-  }
-
-  // If no auth token, pick the first user or create a guest user
-  const firstUser = Object.values(usersDb)[0];
-  if (firstUser) {
-    (req as any).user = firstUser;
-    return next();
   }
 
   res.status(401).json({ detail: 'Unauthorized. Please sign in.' });
@@ -1227,7 +1214,18 @@ app.post('/api/auth/google', (req, res) => {
 
   saveUsersDb();
 
-  const token = jwt.sign({ sub: user.id, email: user.email }, SECRET_KEY, { expiresIn: '7d' });
+  const token = jwt.sign(
+    {
+      sub: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      photoUrl: user.photoUrl,
+      careerGoalId: user.profile?.careerGoalId || 'fullstack_developer'
+    },
+    SECRET_KEY,
+    { expiresIn: '7d' }
+  );
+
   res.json({
     access_token: token,
     token_type: 'bearer',
@@ -1251,7 +1249,17 @@ app.post('/api/auth/register', (req, res) => {
     if (full_name) user.fullName = full_name;
     if (!user.profile) buildDefaultRoadmapForUser(user, 'fullstack_developer');
     saveUsersDb();
-    const token = jwt.sign({ sub: user.id, email: user.email }, SECRET_KEY, { expiresIn: '7d' });
+    const token = jwt.sign(
+      {
+        sub: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        photoUrl: user.photoUrl,
+        careerGoalId: user.profile?.careerGoalId || 'fullstack_developer'
+      },
+      SECRET_KEY,
+      { expiresIn: '7d' }
+    );
     return res.json({
       access_token: token,
       token_type: 'bearer',
@@ -1280,7 +1288,17 @@ app.post('/api/auth/register', (req, res) => {
   usersDb[userId] = newUser;
   saveUsersDb();
 
-  const token = jwt.sign({ sub: userId, email: normalizedEmail }, SECRET_KEY, { expiresIn: '7d' });
+  const token = jwt.sign(
+    {
+      sub: userId,
+      email: normalizedEmail,
+      fullName: newUser.fullName,
+      careerGoalId: 'fullstack_developer'
+    },
+    SECRET_KEY,
+    { expiresIn: '7d' }
+  );
+
   res.json({
     access_token: token,
     token_type: 'bearer',
@@ -1321,13 +1339,25 @@ app.post('/api/auth/login', (req, res) => {
     saveUsersDb();
   }
 
-  const token = jwt.sign({ sub: user.id, email: user.email }, SECRET_KEY, { expiresIn: '7d' });
+  const token = jwt.sign(
+    {
+      sub: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      photoUrl: user.photoUrl,
+      careerGoalId: user.profile?.careerGoalId || 'fullstack_developer'
+    },
+    SECRET_KEY,
+    { expiresIn: '7d' }
+  );
+
   res.json({
     access_token: token,
     token_type: 'bearer',
     user_id: user.id,
     email: user.email,
     full_name: user.fullName,
+    photo_url: user.photoUrl,
     has_profile: true
   });
 });
