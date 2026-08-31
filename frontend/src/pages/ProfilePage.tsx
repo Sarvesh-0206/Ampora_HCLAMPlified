@@ -2,18 +2,26 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { Navbar } from '../components/Navbar';
 import { Sidebar } from '../components/Sidebar';
-import { User, Mail, Compass, Clock, Laptop, Key, Sparkles, CheckCircle2, ExternalLink } from 'lucide-react';
+import {
+  User,
+  Mail,
+  Compass,
+  Clock,
+  Laptop,
+  Sparkles,
+  Flame,
+  Award,
+  BookOpen,
+  Target,
+  CheckCircle2
+} from 'lucide-react';
 
 export const ProfilePage: React.FC = () => {
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [geminiKeyInput, setGeminiKeyInput] = useState('');
-  const [savedKeySuccess, setSavedKeySuccess] = useState(false);
 
   useEffect(() => {
     loadProfile();
-    const savedKey = localStorage.getItem('gemini_api_key');
-    if (savedKey) setGeminiKeyInput(savedKey);
   }, []);
 
   const loadProfile = async () => {
@@ -28,15 +36,6 @@ export const ProfilePage: React.FC = () => {
     }
   };
 
-  const handleSaveGeminiKey = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (geminiKeyInput.trim()) {
-      await api.saveGeminiKey(geminiKeyInput.trim());
-      setSavedKeySuccess(true);
-      setTimeout(() => setSavedKeySuccess(false), 3000);
-    }
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center">
@@ -47,7 +46,7 @@ export const ProfilePage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col selection:bg-blue-600 selection:text-white">
-      <Navbar user={profile} careerGoal={profile?.career_goal_title} />
+      <Navbar user={profile} careerGoal={profile?.career_goal_title} readinessScore={profile?.readiness_score} />
 
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
         <Sidebar />
@@ -56,14 +55,20 @@ export const ProfilePage: React.FC = () => {
           
           <div className="pb-2 border-b border-slate-200">
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Learner Profile & Settings</h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">Manage your account credentials, target track, and AI configurations.</p>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+              Manage your personal credentials, target track, and customized learning preferences.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             
             {/* Account Details */}
             <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-2xs space-y-4">
-              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Account Information</h3>
+              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                <User className="h-4 w-4 text-blue-600" />
+                Account Information
+              </h3>
+
               <div className="space-y-3 text-xs">
                 <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200">
                   <span className="text-slate-500 flex items-center gap-2">
@@ -81,9 +86,52 @@ export const ProfilePage: React.FC = () => {
 
                 <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200">
                   <span className="text-slate-500 flex items-center gap-2">
+                    <Flame className="h-4 w-4 text-orange-500" /> Learning Streak
+                  </span>
+                  <span className="font-bold text-orange-600 inline-flex items-center gap-1 bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200">
+                    🔥 {profile?.streak_days || 1} Day Streak
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-slate-500 flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-emerald-600" /> AI Mentor Status
+                  </span>
+                  <span className="font-bold text-emerald-700 inline-flex items-center gap-1.5 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    Live & Active
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Learning Track & Preferences */}
+            <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-2xs space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                  <Target className="h-4 w-4 text-indigo-600" />
+                  Target Track & Preferences
+                </h3>
+                <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
+                  Personalized
+                </span>
+              </div>
+
+              <div className="space-y-3 text-xs">
+                <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-slate-500 flex items-center gap-2">
                     <Compass className="h-4 w-4 text-indigo-600" /> Target Career Role
                   </span>
-                  <span className="font-bold text-blue-600">{profile?.career_goal_title}</span>
+                  <span className="font-bold text-blue-600">{profile?.career_goal_title || 'Custom Path'}</span>
+                </div>
+
+                <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-slate-500 flex items-center gap-2">
+                    <Award className="h-4 w-4 text-purple-600" /> Career Readiness Match
+                  </span>
+                  <span className="font-bold text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200">
+                    {profile?.readiness_score || 0}% Match
+                  </span>
                 </div>
 
                 <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200">
@@ -92,65 +140,14 @@ export const ProfilePage: React.FC = () => {
                   </span>
                   <span className="font-bold text-slate-900">{profile?.available_hours_per_day || 2.0} Hours / Day</span>
                 </div>
-              </div>
-            </div>
 
-            {/* Google Gemini AI Configuration */}
-            <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-2xs space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-blue-600" />
-                  Google Gemini LLM Integration
-                </h3>
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                  {profile?.has_gemini_key || geminiKeyInput ? 'Active' : 'Optional'}
-                </span>
-              </div>
-
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Connect your free <strong>Google Gemini API Key</strong> to activate live, unbounded reasoning for the AI Mentor.
-              </p>
-
-              <form onSubmit={handleSaveGeminiKey} className="space-y-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    API Key
-                  </label>
-                  <input
-                    type="password"
-                    placeholder="AIzaSy..."
-                    value={geminiKeyInput}
-                    onChange={e => setGeminiKeyInput(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-mono text-slate-900 focus:outline-none focus:border-blue-600"
-                  />
+                <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-slate-500 flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-indigo-600" /> Learning Style
+                  </span>
+                  <span className="font-bold text-slate-900">{profile?.learning_preference || 'Hands-on Projects'}</span>
                 </div>
-
-                {savedKeySuccess && (
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>Gemini API Key saved successfully!</span>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between pt-1 text-xs">
-                  <a
-                    href="https://aistudio.google.com/app/apikey"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-blue-600 font-semibold hover:underline inline-flex items-center gap-1"
-                  >
-                    <span>Get a Free Key at Google AI Studio</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-
-                  <button
-                    type="submit"
-                    className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2 text-xs transition-all shadow-2xs cursor-pointer"
-                  >
-                    Save Key
-                  </button>
-                </div>
-              </form>
+              </div>
             </div>
 
           </div>
