@@ -1123,6 +1123,78 @@ Type any topic or doubt above, and let's dive in!`;
 
 // ---------------- AUTH MIDDLEWARE ---------------- //
 
+// Helper: Build dynamic custom roadmap for user given their selected goal and initial skills
+function buildRoadmapForUserWithSkills(user: UserState, careerGoalId: string, userSkills: Record<string, { proficiency: number; verified: boolean }>) {
+  const goal = careerGoalsData.find((g: any) => g.id === careerGoalId);
+  if (!goal) return;
+
+  const userProficiencies: Record<string, number> = {};
+  Object.keys(userSkills || {}).forEach(k => userProficiencies[k] = userSkills[k].proficiency);
+
+  const requiredIds = (goal.required_skills || []).map((r: any) => r.skill_id);
+  const orderedSkills = topologicalSort(requiredIds);
+
+  let hasSetCurrent = false;
+  let totalHours = 0;
+  const roadmapItems = orderedSkills.map((skillId, index) => {
+    const prof = userProficiencies[skillId] || 0.0;
+    const skillObj = skillsData.find((s: any) => s.id === skillId);
+    const skillCourses = coursesData.filter((c: any) => c.skill_id === skillId);
+    const bestCourse = skillCourses[0] || null;
+    const matchedProject = projectsData.find((p: any) => p.skill_id === skillId) || null;
+    const matchedAssessment = assessmentsData.find((a: any) => a.skill_id === skillId) || null;
+
+    const [prereqsMet, missing] = arePrerequisitesMet(skillId, userProficiencies);
+    let status = 'LOCKED';
+    let reason = '';
+
+    if (prof >= 0.70) {
+      status = 'COMPLETED';
+      reason = `Mastered with ${Math.round(prof * 100)}% proficiency.`;
+    } else if (prereqsMet) {
+      if (!hasSetCurrent) {
+        status = 'CURRENT';
+        hasSetCurrent = true;
+        reason = `Active focus milestone. Addresses ${Math.round((0.75 - prof) * 100)}% gap.`;
+      } else {
+        status = 'UNLOCKED';
+        reason = 'Prerequisites satisfied. Ready to start.';
+      }
+    } else {
+      status = 'LOCKED';
+      reason = `Locked. Complete prerequisites: ${missing.join(', ')}.`;
+    }
+
+    const estHours = bestCourse?.duration_hours || 20.0;
+    totalHours += estHours;
+
+    return {
+      id: `item-${skillId}`,
+      skill_id: skillId,
+      skill_name: skillObj?.name || skillId,
+      category: skillObj?.category || 'General',
+      title: bestCourse?.title || `${skillObj?.name || skillId} Mastery`,
+      description: bestCourse?.description || `Comprehensive module for ${skillObj?.name || skillId}.`,
+      order_index: index,
+      status,
+      reason,
+      estimated_hours: estHours,
+      course: bestCourse,
+      project: matchedProject,
+      assessment: matchedAssessment ? { id: matchedAssessment.id, title: matchedAssessment.title, passing_score: matchedAssessment.passing_score, question_count: matchedAssessment.questions?.length || 5 } : null,
+      prerequisites: prereqMap[skillId] || []
+    };
+  });
+
+  user.activeRoadmap = {
+    id: `roadmap-${Date.now()}`,
+    careerGoalId: careerGoalId,
+    totalEstimatedHours: totalHours,
+    paceHoursPerDay: user.profile?.availableHoursPerDay || 2.0,
+    items: roadmapItems
+  };
+}
+
 function authenticateUser(req: Request, res: Response, next: any) {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -1139,14 +1211,16 @@ function authenticateUser(req: Request, res: Response, next: any) {
           fullName: decoded.fullName || decoded.email.split('@')[0],
           photoUrl: decoded.photoUrl,
           streakDays: 1,
-          profile: null,
-          skills: {},
+          profile: decoded.profile || null,
+          skills: decoded.skills || {},
           activeRoadmap: null,
           assessmentResults: [],
           chatHistory: [],
           feedbacks: []
         };
-        buildDefaultRoadmapForUser(user, decoded.careerGoalId || 'fullstack_developer');
+        if (user.profile && user.profile.careerGoalId) {
+          buildRoadmapForUserWithSkills(user, user.profile.careerGoalId, user.skills);
+        }
         usersDb[decoded.sub] = user;
         saveUsersDb();
       }
@@ -1204,15 +1278,15 @@ app.post('/api/auth/google', (req, res) => {
       chatHistory: [],
       feedbacks: []
     };
-    buildDefaultRoadmapForUser(user, 'fullstack_developer');
     usersDb[userId] = user;
   } else {
     if (full_name) user.fullName = full_name;
     if (photoUrl) user.photoUrl = photoUrl;
-    if (!user.profile) buildDefaultRoadmapForUser(user, 'fullstack_developer');
   }
 
   saveUsersDb();
+
+  const hasProfile = !!(user.profile && user.profile.careerGoalId);
 
   const token = jwt.sign(
     {
@@ -1220,7 +1294,10 @@ app.post('/api/auth/google', (req, res) => {
       email: user.email,
       fullName: user.fullName,
       photoUrl: user.photoUrl,
-      careerGoalId: user.profile?.careerGoalId || 'fullstack_developer'
+      hasProfile,
+      profile: user.profile,
+      skills: user.skills,
+      careerGoalId: user.profile?.careerGoalId || null
     },
     SECRET_KEY,
     { expiresIn: '7d' }
@@ -1233,7 +1310,7 @@ app.post('/api/auth/google', (req, res) => {
     email: user.email,
     full_name: user.fullName,
     photo_url: user.photoUrl,
-    has_profile: true
+    has_profile: hasProfile
   });
 });
 
@@ -1247,15 +1324,18 @@ app.post('/api/auth/register', (req, res) => {
   
   if (user) {
     if (full_name) user.fullName = full_name;
-    if (!user.profile) buildDefaultRoadmapForUser(user, 'fullstack_developer');
     saveUsersDb();
+    const hasProfile = !!(user.profile && user.profile.careerGoalId);
     const token = jwt.sign(
       {
         sub: user.id,
         email: user.email,
         fullName: user.fullName,
         photoUrl: user.photoUrl,
-        careerGoalId: user.profile?.careerGoalId || 'fullstack_developer'
+        hasProfile,
+        profile: user.profile,
+        skills: user.skills,
+        careerGoalId: user.profile?.careerGoalId || null
       },
       SECRET_KEY,
       { expiresIn: '7d' }
@@ -1266,7 +1346,7 @@ app.post('/api/auth/register', (req, res) => {
       user_id: user.id,
       email: user.email,
       full_name: user.fullName,
-      has_profile: true
+      has_profile: hasProfile
     });
   }
 
@@ -1284,7 +1364,6 @@ app.post('/api/auth/register', (req, res) => {
     chatHistory: [],
     feedbacks: []
   };
-  buildDefaultRoadmapForUser(newUser, 'fullstack_developer');
   usersDb[userId] = newUser;
   saveUsersDb();
 
@@ -1293,7 +1372,10 @@ app.post('/api/auth/register', (req, res) => {
       sub: userId,
       email: normalizedEmail,
       fullName: newUser.fullName,
-      careerGoalId: 'fullstack_developer'
+      hasProfile: false,
+      profile: null,
+      skills: {},
+      careerGoalId: null
     },
     SECRET_KEY,
     { expiresIn: '7d' }
@@ -1305,7 +1387,7 @@ app.post('/api/auth/register', (req, res) => {
     user_id: userId,
     email: normalizedEmail,
     full_name: newUser.fullName,
-    has_profile: true
+    has_profile: false
   });
 });
 
@@ -1331,13 +1413,11 @@ app.post('/api/auth/login', (req, res) => {
       chatHistory: [],
       feedbacks: []
     };
-    buildDefaultRoadmapForUser(user, 'fullstack_developer');
     usersDb[userId] = user;
     saveUsersDb();
-  } else if (!user.profile) {
-    buildDefaultRoadmapForUser(user, 'fullstack_developer');
-    saveUsersDb();
   }
+
+  const hasProfile = !!(user.profile && user.profile.careerGoalId);
 
   const token = jwt.sign(
     {
@@ -1345,7 +1425,10 @@ app.post('/api/auth/login', (req, res) => {
       email: user.email,
       fullName: user.fullName,
       photoUrl: user.photoUrl,
-      careerGoalId: user.profile?.careerGoalId || 'fullstack_developer'
+      hasProfile,
+      profile: user.profile,
+      skills: user.skills,
+      careerGoalId: user.profile?.careerGoalId || null
     },
     SECRET_KEY,
     { expiresIn: '7d' }
@@ -1358,7 +1441,7 @@ app.post('/api/auth/login', (req, res) => {
     email: user.email,
     full_name: user.fullName,
     photo_url: user.photoUrl,
-    has_profile: true
+    has_profile: hasProfile
   });
 });
 
@@ -1424,71 +1507,32 @@ app.post('/api/onboarding', authenticateUser, (req: any, res) => {
   };
   user.skills = userSkills;
 
-  const requiredIds = (goal?.required_skills || []).map((r: any) => r.skill_id);
-  const orderedSkills = topologicalSort(requiredIds);
-
-  let hasSetCurrent = false;
-  let totalHours = 0;
-  const roadmapItems = orderedSkills.map((skillId, index) => {
-    const prof = userProficiencies[skillId] || 0.0;
-    const skillObj = skillsData.find((s: any) => s.id === skillId);
-    const skillCourses = coursesData.filter((c: any) => c.skill_id === skillId);
-    const bestCourse = skillCourses[0] || null;
-    const matchedProject = projectsData.find((p: any) => p.skill_id === skillId) || null;
-    const matchedAssessment = assessmentsData.find((a: any) => a.skill_id === skillId) || null;
-
-    const [prereqsMet, missing] = arePrerequisitesMet(skillId, userProficiencies);
-    let status = 'LOCKED';
-    let reason = '';
-
-    if (prof >= 0.70) {
-      status = 'COMPLETED';
-      reason = `Mastered with ${Math.round(prof * 100)}% proficiency.`;
-    } else if (prereqsMet) {
-      if (!hasSetCurrent) {
-        status = 'CURRENT';
-        hasSetCurrent = true;
-        reason = `Active focus milestone. Addresses ${Math.round((0.75 - prof) * 100)}% gap.`;
-      } else {
-        status = 'UNLOCKED';
-        reason = 'Prerequisites satisfied. Ready to start.';
-      }
-    } else {
-      status = 'LOCKED';
-      reason = `Locked. Complete prerequisites: ${missing.join(', ')}.`;
-    }
-
-    const estHours = bestCourse?.duration_hours || 20.0;
-    totalHours += estHours;
-
-    return {
-      id: `item-${skillId}`,
-      skill_id: skillId,
-      skill_name: skillObj?.name || skillId,
-      category: skillObj?.category || 'General',
-      title: bestCourse?.title || `${skillObj?.name || skillId} Mastery`,
-      description: bestCourse?.description || `Comprehensive module for ${skillObj?.name || skillId}.`,
-      order_index: index,
-      status,
-      reason,
-      estimated_hours: estHours,
-      course: bestCourse,
-      project: matchedProject,
-      assessment: matchedAssessment ? { id: matchedAssessment.id, title: matchedAssessment.title, passing_score: matchedAssessment.passing_score, question_count: matchedAssessment.questions?.length || 5 } : null,
-      prerequisites: prereqMap[skillId] || []
-    };
-  });
-
-  user.activeRoadmap = {
-    id: `roadmap-${Date.now()}`,
-    careerGoalId: career_goal_id,
-    totalEstimatedHours: totalHours,
-    paceHoursPerDay: available_hours_per_day || 2.0,
-    items: roadmapItems
-  };
+  buildRoadmapForUserWithSkills(user, career_goal_id, userSkills);
 
   saveUsersDb();
-  res.json(formatRoadmapResponse(user));
+
+  const newToken = jwt.sign(
+    {
+      sub: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      photoUrl: user.photoUrl,
+      hasProfile: true,
+      profile: user.profile,
+      skills: user.skills,
+      careerGoalId: user.profile.careerGoalId
+    },
+    SECRET_KEY,
+    { expiresIn: '7d' }
+  );
+
+  const roadmapResp = formatRoadmapResponse(user);
+  res.json({
+    status: 'success',
+    access_token: newToken,
+    has_profile: true,
+    roadmap: roadmapResp
+  });
 });
 
 // Skill Gaps

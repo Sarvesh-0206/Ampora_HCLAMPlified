@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { Roadmap, SkillGapAnalysis, RoadmapItem, AssessmentSubmitResult } from '../types';
 import { Navbar } from '../components/Navbar';
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 
 export const DashboardPage: React.FC = () => {
+  const navigate = useNavigate();
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   
@@ -42,9 +44,14 @@ export const DashboardPage: React.FC = () => {
     try {
       setLoading(true);
       const data = await api.getDashboard();
+      if (!data?.goal?.id || !data?.roadmap) {
+        navigate('/onboarding');
+        return;
+      }
       setDashboardData(data);
     } catch (e) {
       console.error(e);
+      navigate('/onboarding');
     } finally {
       setLoading(false);
     }

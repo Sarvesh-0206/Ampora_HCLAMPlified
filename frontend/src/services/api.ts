@@ -79,14 +79,18 @@ export const api = {
     return res.json();
   },
 
-  async submitOnboarding(data: any): Promise<Roadmap> {
+  async submitOnboarding(data: any): Promise<any> {
     const res = await fetch(`${API_BASE}/onboarding`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(data)
     });
     if (!res.ok) throw new Error('Failed to submit onboarding');
-    return res.json();
+    const result = await res.json();
+    if (result.access_token) {
+      localStorage.setItem('token', result.access_token);
+    }
+    return result;
   },
 
   // Dashboard & Gaps
