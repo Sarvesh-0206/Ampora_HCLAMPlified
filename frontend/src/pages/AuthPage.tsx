@@ -23,6 +23,8 @@ export const AuthPage: React.FC = () => {
 
   const parseFirebaseError = (err: any) => {
     const code = err?.code || '';
+    const currentDomain = window.location.hostname;
+
     if (code === 'auth/operation-not-allowed') {
       return {
         title: 'Google Sign-In Provider Needs 1 Minute to Propagate',
@@ -32,8 +34,8 @@ export const AuthPage: React.FC = () => {
     }
     if (code === 'auth/unauthorized-domain') {
       return {
-        title: 'Unauthorized Domain',
-        desc: "Please add 'localhost' to Authorized Domains in Firebase Console -> Authentication -> Settings -> Authorized Domains.",
+        title: 'Domain Authorization Required for Google Login',
+        desc: `Firebase security blocks external domains by default. To use Google Sign-In on Vercel, add '${currentDomain}' (or 'vercel.app') in Firebase Console -> Authentication -> Settings -> Authorized Domains. Alternatively, you can sign in instantly with Email below!`,
         link: 'https://console.firebase.google.com/project/amporaapp/authentication/settings'
       };
     }
@@ -51,7 +53,7 @@ export const AuthPage: React.FC = () => {
     }
     return {
       title: 'Authentication Notice',
-      desc: err?.message || 'Unable to complete Google sign-in. You can use direct email sign-in below.'
+      desc: err?.message || 'Unable to complete sign-in. You can use direct email sign-in below.'
     };
   };
 
@@ -156,8 +158,11 @@ export const AuthPage: React.FC = () => {
         navigate('/onboarding');
       }
     } catch (err: any) {
-      console.error(err);
-      setError(parseFirebaseError(err));
+      console.error('Authentication Error:', err);
+      setError({
+        title: isRegister ? 'Registration Notice' : 'Sign-In Notice',
+        desc: err?.message || 'Unable to complete sign-in. Please check your internet connection or credentials.'
+      });
     } finally {
       setLoading(false);
     }

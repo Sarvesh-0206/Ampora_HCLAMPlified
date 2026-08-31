@@ -6,6 +6,8 @@ import fs from 'fs';
 import path from 'path';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
+import os from 'os';
+
 dotenv.config();
 
 const app = express();
@@ -16,16 +18,34 @@ let GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 app.use(cors());
 app.use(express.json());
 
-// ---------------- LOAD KNOWLEDGE BASE DATA ---------------- //
-const DATA_DIR = path.join(__dirname, 'data');
+// Serverless Path Normalization Middleware
+app.use((req, res, next) => {
+  if (!req.url.startsWith('/api') && !req.url.startsWith('/assets') && req.url !== '/' && !req.url.includes('.')) {
+    const apiRoutes = ['/auth', '/courses', '/projects', '/assessments', '/career-goals', '/skills', '/profile', '/onboarding', '/roadmap', '/recommendations', '/chat', '/dashboard', '/what-if', '/gemini-key'];
+    if (apiRoutes.some(r => req.url.startsWith(r))) {
+      req.url = '/api' + req.url;
+    }
+  }
+  next();
+});
 
+// ---------------- LOAD KNOWLEDGE BASE DATA ---------------- //
 const loadJson = (filename: string) => {
-  const filePath = path.join(DATA_DIR, filename);
-  if (fs.existsSync(filePath)) {
-    try {
-      return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-    } catch (e) {
-      console.error(`Error loading ${filename}:`, e);
+  const candidatePaths = [
+    path.join(__dirname, 'data', filename),
+    path.join(process.cwd(), 'server', 'data', filename),
+    path.join(process.cwd(), 'backend', 'data', filename),
+    path.join(process.cwd(), 'data', filename),
+    path.join(__dirname, '..', 'server', 'data', filename),
+    path.join(__dirname, '..', 'backend', 'data', filename)
+  ];
+  for (const filePath of candidatePaths) {
+    if (fs.existsSync(filePath)) {
+      try {
+        return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+      } catch (e) {
+        console.error(`Error loading ${filename} from ${filePath}:`, e);
+      }
     }
   }
   return [];
@@ -81,25 +101,41 @@ interface UserState {
   feedbacks: any[];
 }
 
-const USERS_STORE_FILE = path.join(DATA_DIR, 'users_store.json');
+const getStoreFilePath = () => {
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    return path.join(os.tmpdir(), 'ampora_users_store.json');
+  }
+  return path.join(__dirname, 'data', 'users_store.json');
+};
+
 let usersDb: Record<string, UserState> = {};
 
 const loadUsersDb = () => {
-  if (fs.existsSync(USERS_STORE_FILE)) {
-    try {
-      usersDb = JSON.parse(fs.readFileSync(USERS_STORE_FILE, 'utf-8'));
-    } catch (e) {
-      console.error('Error reading users_store.json:', e);
-      usersDb = {};
+  const paths = [
+    path.join(os.tmpdir(), 'ampora_users_store.json'),
+    path.join(__dirname, 'data', 'users_store.json'),
+    path.join(process.cwd(), 'server', 'data', 'users_store.json')
+  ];
+
+  for (const p of paths) {
+    if (fs.existsSync(p)) {
+      try {
+        usersDb = JSON.parse(fs.readFileSync(p, 'utf-8'));
+        return;
+      } catch (e) {
+        console.error(`Error reading ${p}:`, e);
+      }
     }
   }
 };
 
 const saveUsersDb = () => {
   try {
-    fs.writeFileSync(USERS_STORE_FILE, JSON.stringify(usersDb, null, 2), 'utf-8');
+    const targetFile = getStoreFilePath();
+    fs.writeFileSync(targetFile, JSON.stringify(usersDb, null, 2), 'utf-8');
   } catch (e) {
-    console.error('Failed to save users_store.json:', e);
+    // Non-fatal for read-only serverless filesystems
+    console.warn('Notice: In-memory DB active:', e);
   }
 };
 
