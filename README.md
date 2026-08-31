@@ -1,134 +1,155 @@
-# 🚀 PathfinderAI: AI-Powered Personalized Learning Path Recommender
+# 🚀 Ampora — Your Path finder
+### *AI-Powered Personalized Learning Path & Career Roadmap Engine*
 
-> **Autonomous AI Career Mentor • Prerequisite DAG Engine • Adaptive Diagnostic Assessments • Multi-Objective 5-Factor Recommendation System**
-
-PathfinderAI solves online course overload by answering one critical question:
-> **"Given what I know, what I want to become, how I prefer to learn, and how I am progressing, what should I learn next — and why?"**
+[![HCL AMPlified AI Challenge](https://img.shields.io/badge/HCL_AMPlified-AI_Challenge_2026-blue.svg?style=for-the-badge&logo=hcl)](https://github.com/Sarvesh-0206/Ampora_HCLAMPlified)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-success.svg?style=for-the-badge&logo=vercel)](https://ampora-hclam-plified-h6s6.vercel.app/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue.svg?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
+[![React](https://img.shields.io/badge/React-19.0-61DAFB.svg?style=for-the-badge&logo=react)](https://react.dev/)
+[![TailwindCSS](https://img.shields.io/badge/TailwindCSS-v4-38B2AC.svg?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
+[![Google Gemini](https://img.shields.io/badge/Google_Gemini-2.0_Flash-4285F4.svg?style=for-the-badge&logo=google)](https://deepmind.google/technologies/gemini/)
 
 ---
 
-## 🏆 6 Hackathon Judging Criteria Alignment
+## 🌐 Live Application & Submission Links
 
-| Judging Criterion | Weight | How PathfinderAI Directly Wins |
+- **🌟 Live Hosted Web App**: [https://ampora-hclam-plified-h6s6.vercel.app](https://ampora-hclam-plified-h6s6.vercel.app)
+- **💻 Source Code Repository**: [https://github.com/Sarvesh-0206/Ampora_HCLAMPlified](https://github.com/Sarvesh-0206/Ampora_HCLAMPlified)
+- **🔐 Direct Sign In / Sign Up**: [https://ampora-hclam-plified-h6s6.vercel.app/login](https://ampora-hclam-plified-h6s6.vercel.app/login)
+- **📊 Live Dashboard**: [https://ampora-hclam-plified-h6s6.vercel.app/dashboard](https://ampora-hclam-plified-h6s6.vercel.app/dashboard)
+
+---
+
+## 📌 Executive Summary
+
+**Ampora** solves online course overload and fragmented learning paths by answering one fundamental question:
+> *"Given what I currently know, the tech career role I want to achieve, how I prefer to learn, and my daily schedule — what exact milestone should I learn next, and why?"*
+
+Instead of static, generic course playlists, **Ampora** constructs a dynamic **Directed Acyclic Graph (DAG)** of skills, continuously calculates a real-time **Career Readiness Score (0–100%)**, dynamically unblocks learning bottlenecks through **Adaptive Diagnostic Quizzes**, and provides a multi-turn **Google Gemini 2.0 AI Learning Mentor**.
+
+---
+
+## 🏆 Alignment with HCL AMPlified Judging Criteria
+
+| Criterion | Weight | How Ampora Meets & Exceeds Requirements |
 | :--- | :---: | :--- |
-| **Problem Understanding & Solution Design** | **20%** | Solves the generic recommendation problem with **True Skill Gap Analysis** (Target Requirements vs Current Proficiencies) and a strict **Prerequisite DAG (Directed Acyclic Graph)** that prevents learning order anomalies. |
-| **Functionality & Feature Completeness** | **25%** | Complete end-to-end web application with 10+ operational views: 6-step onboarding wizard, command center, interactive DAG roadmap, quiz runner with live unlock adaptation, feedback loop, and what-if simulation. |
-| **AI/ML Implementation** | **20%** | **5-Factor Recommendation Scoring Formula** ($0.30 \cdot S_{\text{goal}} + 0.25 \cdot S_{\text{gap}} + 0.20 \cdot S_{\text{prereq}} + 0.15 \cdot S_{\text{diff}} + 0.10 \cdot S_{\text{pref}}$) + **RAG Vector Search** over 100+ verified resources + **Google Gemini AI** reasoning. |
-| **Innovation & Creativity** | **15%** | **AI Career Readiness Score (0-100%)**, **Dynamic Next Best Action Hero Card**, **Daily Study Time Pacing Optimizer** (1h vs 3h/day), **"What-If" Cross-Career Simulator**, and **Instant 1-Click Judge Demo Mode**. |
-| **User Experience & Interface** | **10%** | Premium dark-themed SaaS aesthetic with Tailwind CSS, Lucide icons, glassmorphism, animated milestone status badges, and celebratory confetti upon assessment completion. |
-| **Performance & Code Quality** | **10%** | Modular service architecture (FastAPI backend + Express fullstack + React TypeScript frontend), deterministic offline fallbacks, comprehensive integration test suite. |
+| **Problem Understanding & Solution Design** | **20%** | Solves cognitive fatigue in online learning through algorithmic prerequisite sequencing (DAG), preventing learners from taking advanced topics without necessary foundations. |
+| **Functionality & Feature Completeness** | **25%** | Complete full-stack system featuring: Interactive Dashboard, DAG Roadmap visualizer, Skill Matrix, Curated Free Courses, Capstone Projects, Diagnostic Quiz Runner with dynamic unlocking, "What-If" Cross-Career Simulator, and Persistent AI Chatbot. |
+| **AI/ML Implementation** | **20%** | **Multi-Objective 5-Factor Recommendation Engine** ($0.30 \cdot S_{\text{goal}} + 0.25 \cdot S_{\text{gap}} + 0.20 \cdot S_{\text{prereq}} + 0.15 \cdot S_{\text{diff}} + 0.10 \cdot S_{\text{pref}}$) combined with **Google Gemini 2.0 LLM** grounding. |
+| **Innovation & Creativity** | **15%** | **Dynamic Next-Best-Action Engine**, **Daily Study Time Pacing Optimizer** (calculates exact completion dates), and **"What-If" Career Simulator** to test skill portability across target roles. |
+| **User Experience & Interface** | **10%** | High-performance modern SaaS design with responsive UI, Glassmorphism, animated milestone status badges, celebratory confetti upon passing assessments, and zero latency. |
+| **Performance & Code Quality** | **10%** | TypeScript codebase, modular API architecture, resilient serverless state hydration, and comprehensive end-to-end test coverage. |
 
 ---
 
-## ⚡ Quick Start (Run in 1 Command)
+## 🧠 Core Algorithmic & AI Architecture
 
-### Prerequisites:
-- **Node.js**: v18+ (tested on Node v24)
-- **npm**: v9+
+### 1. Directed Acyclic Graph (DAG) Prerequisite Engine
+- Enforces strict topological sorting across 50+ technical competencies.
+- Ensures nodes are marked `LOCKED` until all upstream dependency proficiencies reach $\ge 65\%$.
 
-### 1. Install & Launch:
-```bash
-cd D:\ai-learning-path
-npm install
-npm run dev
-```
+### 2. Multi-Factor Recommendation Formula
+Every course and milestone is ranked using a 5-variable objective function:
+$$\text{Score} = (0.30 \cdot S_{\text{goal}}) + (0.25 \cdot S_{\text{gap}}) + (0.20 \cdot S_{\text{prereq}}) + (0.15 \cdot S_{\text{diff}}) + (0.10 \cdot S_{\text{pref}})$$
 
-This starts:
-- 🚀 **Backend API Server**: `http://localhost:5000`
-- 💻 **Frontend Web App**: `http://localhost:3000`
+### 3. Real-Time Career Readiness Metric
+Calculates target career readiness weighted across essential skills:
+$$\text{Readiness Score} = \sum_{i=1}^{n} \min\left(1.0, \frac{\text{Proficiency}_i}{\text{Required}_i}\right) \times \text{Weight}_i \times 100$$
 
----
-
-## 🧑‍⚖️ 3-Minute Live Hackathon Judging Walkthrough
-
-1. **Open the Web App**: Navigate to `http://localhost:3000`.
-2. **Launch Instant Demo Mode**: Click **"Judge Demo Mode (Alex)"** in the navbar or on the landing page.
-3. **Inspect the Command Center**:
-   - **AI Readiness Score**: Pre-calculated at **72% Readiness** for *Machine Learning Engineer*.
-   - **Next Best Action**: Displays *"Complete Statistics & Probability Diagnostic Assessment"* (the active bottleneck).
-   - **Roadmap DAG**: Observe that *Python* and *NumPy/Pandas* are **COMPLETED (✓)**, *Statistics* is **CURRENT (🟡)**, and *Machine Learning* is **LOCKED (🔒)**.
-4. **Click "Take Diagnostic Quiz"**:
-   - Answer the 5 multiple-choice questions (e.g. choose correct answers or let the quiz evaluate).
-   - Click **Submit Assessment**.
-5. **Witness Live Adaptive Recalculation**:
-   - 🎉 Confetti celebration triggers!
-   - Score & explanations displayed for every question.
-   - Live notification: **"Machine Learning Fundamentals is now UNLOCKED!"**
-   - Readiness score dynamically updates!
-6. **Interact with the AI Learning Mentor**:
-   - Open the **AI Coach** drawer.
-   - Click the prompt chip: *"Why is Machine Learning locked?"* or *"I only have 1 hour a day now"*.
-   - Receive context-grounded mentoring grounded in your exact milestones.
-7. **Simulate an Alternate Career Path ("What-If")**:
-   - Navigate to **"What-If Simulator"**.
-   - Select *Data Scientist* or *Cloud DevOps Engineer* to view transferable skills without erasing your existing ML progress.
+### 4. Pathfinder AI Mentor (Google Gemini 2.0 LLM)
+- Context-aware technical tutor grounded in the user's active milestone, completed quizzes, and target career path.
+- Retains multi-turn conversation memory with persistent user storage.
 
 ---
 
-## 📁 Repository Structure
+## 🛠️ Tech Stack
+
+- **Frontend**: React 19, Vite, TypeScript, Tailwind CSS v4, Lucide Icons, Canvas Confetti.
+- **Backend & Serverless API**: Node.js, Express, TypeScript (`tsx`), JSON Web Tokens (JWT), RESTful Architecture.
+- **AI & LLM Services**: Google Gemini 2.0 Flash / Pro API, Groq AI engine.
+- **Authentication & Database**: Firebase Authentication (Google OAuth + Email/Password), Cloud Firestore, resilient in-memory & file-based storage.
+- **Deployment & Hosting**: Vercel Global Edge Network with CI/CD GitHub Integration.
+
+---
+
+## ⚡ Quick Start: Running Locally
+
+### Prerequisites
+- **Node.js**: v18.0 or higher
+- **npm**: v9.0 or higher
+
+### Installation & Launch
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/Sarvesh-0206/Ampora_HCLAMPlified.git
+   cd Ampora_HCLAMPlified
+   ```
+
+2. **Install dependencies:**
+   ```bash
+   npm install
+   npm --prefix frontend install
+   ```
+
+3. **Start the development server:**
+   ```bash
+   npm run dev
+   ```
+
+4. **Access the application:**
+   - 💻 **Frontend Web App**: `http://localhost:3000`
+   - 🚀 **Backend API Server**: `http://localhost:5000`
+
+---
+
+## 📁 Repository Directory Structure
 
 ```text
-D:\ai-learning-path/
-├── frontend/                     # React + Vite + TypeScript + Tailwind CSS
+Ampora_HCLAMPlified/
+├── api/                          # Vercel Serverless Function entry point
+│   └── index.ts
+│
+├── frontend/                     # React + TypeScript + Vite Single Page Application
+│   ├── public/                   # Favicons, Web Manifest, Assets
 │   ├── src/
-│   │   ├── components/           # Navbar, Sidebar, RoadmapDAG, ReadinessGauge,
+│   │   ├── components/           # UI Components (Navbar, Sidebar, RoadmapDAG,
 │   │   │                         # NextBestActionCard, QuizModal, NodeDetailDrawer,
-│   │   │                         # SkillGapChart, AICoachDrawer, FeedbackModal
-│   │   ├── pages/                # LandingPage, AuthPage, OnboardingPage, DashboardPage,
+│   │   │                         # SkillGapChart, AICoachDrawer, FeedbackModal)
+│   │   ├── pages/                # Pages (LandingPage, AuthPage, DashboardPage,
 │   │   │                         # RoadmapPage, SkillsPage, CoursesPage, ProjectsPage,
-│   │   │                         # AssessmentsPage, WhatIfPage, AICoachPage, ProfilePage
-│   │   ├── services/             # API client with token interceptor
-│   │   └── types/                # TypeScript interfaces
+│   │   │                         # AssessmentsPage, WhatIfPage, AICoachPage, ProfilePage)
+│   │   ├── services/             # API Client, Firebase Authentication & Firestore
+│   │   ├── types/                # Strict TypeScript domain interfaces
+│   │   ├── App.tsx               # Main Router
+│   │   └── main.tsx
 │   └── vite.config.ts
 │
-├── server/                       # Node.js + Express Fullstack Server
-│   ├── data/                     # Verified Knowledge Base (50+ skills, 100+ courses)
-│   └── index.ts                  # REST API & AI Recommendation / Prerequisite Engine
+├── server/                       # Express Fullstack Server & Core Recommendation Engine
+│   ├── data/                     # Verified Knowledge Base (50+ skills, 100+ courses, quizzes)
+│   │   ├── assessments.json
+│   │   ├── career_goals.json
+│   │   ├── courses.json
+│   │   ├── prerequisites.json
+│   │   ├── projects.json
+│   │   └── skills.json
+│   └── index.ts                  # REST API, DAG Engine, AI Mentor Service & JWT Auth
 │
-├── backend/                      # Python FastAPI alternative backend
-│   ├── database/                 # SQLAlchemy models & seeds
-│   ├── services/                 # Prerequisite DAG, skill gap, scoring, RAG embedding
-│   ├── tests/                    # Pytest test suite
-│   └── main.py                   # FastAPI routers
+├── backend/                      # Python FastAPI Alternative Microservice
+│   ├── data/
+│   ├── database/
+│   ├── schemas/
+│   └── services/
 │
-├── package.json                  # Root runner script (npm run dev)
-├── test_api.js                   # End-to-End API Integration test runner
-└── README.md
+├── vercel.json                   # Vercel Serverless routing & bundle configuration
+├── package.json                  # Root scripts and workspace dependencies
+└── README.md                     # Project documentation & evaluation guide
 ```
 
 ---
 
-## 🔐 Environment Variables & Firebase Integration
+## 👥 Team & Submission Information
 
-Create a `.env` file in the root directory (optional):
-
-```env
-PORT=5000
-SECRET_KEY=your-custom-jwt-secret
-GEMINI_API_KEY=your_google_gemini_api_key_here
-```
-
-> 💡 **Deterministic Fallback Engine**: If no `GEMINI_API_KEY` is provided, PathfinderAI automatically falls back to its deterministic rule & reasoning engine so judges can evaluate the entire application offline without API rate limits or network issues!
-
----
-
-## 🧪 Automated Testing
-
-To run the automated end-to-end integration test suite:
-
-```bash
-node test_api.js
-```
-
-**Output**:
-```text
-✅ [1/7] Career Goals: Loaded 7 goals
-✅ [2/7] Demo Auth Login: Authenticated as Alex Morgan
-✅ [3/7] Dashboard: User=Alex Morgan, Readiness Score=72%, Next Best Action loaded
-✅ [4/7] Semantic Search: Found 13 matches with 100% vector score
-✅ [5/7] What-If Simulation: Alternate Career evaluated with transferable skills
-✅ [6/7] AI Learning Mentor: Grounded response received
-✅ [7/7] Adaptive Assessment: Score=100%, Passed=true, Downstream unlocked
-
-🎉 ALL 7 END-TO-END SYSTEM TESTS PASSED PERFECTLY!
-```
+- **Project Name**: Ampora — Your Path finder
+- **Competition**: HCL AMPlified AI Challenge 2026
+- **Repository**: [https://github.com/Sarvesh-0206/Ampora_HCLAMPlified](https://github.com/Sarvesh-0206/Ampora_HCLAMPlified)
+- **Live URL**: [https://ampora-hclam-plified-h6s6.vercel.app](https://ampora-hclam-plified-h6s6.vercel.app)
