@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bot, LogOut } from 'lucide-react';
 import { signOutUser } from '../services/firebase';
+import { api } from '../services/api';
 import { AmporaLogo } from './AmporaLogo';
 
 interface NavbarProps {
@@ -9,22 +10,91 @@ interface NavbarProps {
     full_name?: string;
     email?: string;
     photo_url?: string;
-  };
+  } | null;
   careerGoal?: string;
   readinessScore?: number;
   onOpenAICoach?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  user,
-  careerGoal,
-  readinessScore,
+  user: initialUser,
+  careerGoal: initialCareerGoal,
+  readinessScore: initialReadinessScore,
   onOpenAICoach
 }) => {
   const navigate = useNavigate();
 
+  const getStoredUser = () => {
+    try {
+      const stored = localStorage.getItem('user');
+      if (stored) return JSON.parse(stored);
+    } catch (e) {
+      console.warn('Error reading stored user:', e);
+    }
+    return null;
+  };
+
+  const [currentUser, setCurrentUser] = useState<any>(initialUser || getStoredUser());
+  const [activeGoal, setActiveGoal] = useState<string | undefined>(initialCareerGoal);
+  const [activeScore, setActiveScore] = useState<number | undefined>(initialReadinessScore);
+
+  useEffect(() => {
+    if (initialUser) {
+      setCurrentUser(initialUser);
+      try {
+        localStorage.setItem('user', JSON.stringify(initialUser));
+      } catch (e) {}
+    } else {
+      const stored = getStoredUser();
+      if (stored) {
+        setCurrentUser(stored);
+      }
+      
+      // If token exists, load profile asynchronously to ensure fresh data
+      const token = localStorage.getItem('token');
+      if (token) {
+        api.getProfile()
+          .then(data => {
+            if (data) {
+              const u = {
+                full_name: data.full_name,
+                email: data.email,
+                photo_url: data.photo_url
+              };
+              setCurrentUser(u);
+              try {
+                localStorage.setItem('user', JSON.stringify(u));
+              } catch (e) {}
+              if (!initialCareerGoal && data.career_goal_title) {
+                setActiveGoal(data.career_goal_title);
+              }
+              if (initialReadinessScore === undefined && data.readiness_score !== undefined) {
+                setActiveScore(data.readiness_score);
+              }
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  }, [initialUser]);
+
+  useEffect(() => {
+    if (initialCareerGoal !== undefined) {
+      setActiveGoal(initialCareerGoal);
+    }
+  }, [initialCareerGoal]);
+
+  useEffect(() => {
+    if (initialReadinessScore !== undefined) {
+      setActiveScore(initialReadinessScore);
+    }
+  }, [initialReadinessScore]);
+
   const handleSignOut = async () => {
     await signOutUser();
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setCurrentUser(null);
     navigate('/login');
   };
 
@@ -41,13 +111,13 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center gap-3">
           
           {/* Active Goal Pill */}
-          {careerGoal && (
+          {activeGoal && (
             <div className="hidden md:flex items-center gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-1.5 text-xs text-slate-700">
               <span className="text-slate-400 font-medium">Target:</span>
-              <span className="font-semibold text-slate-900">{careerGoal}</span>
-              {readinessScore !== undefined && (
+              <span className="font-semibold text-slate-900">{activeGoal}</span>
+              {activeScore !== undefined && (
                 <span className="ml-1.5 rounded-md bg-blue-50 text-blue-700 font-bold px-2 py-0.5 border border-blue-200">
-                  {readinessScore}% Match
+                  {activeScore}% Match
                 </span>
               )}
             </div>
@@ -65,22 +135,22 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
 
           {/* User Profile & Sign Out */}
-          {user ? (
+          {currentUser ? (
             <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
               <div className="flex items-center gap-2.5">
-                {user.photo_url ? (
+                {currentUser.photo_url ? (
                   <img
-                    src={user.photo_url}
-                    alt={user.full_name}
+                    src={currentUser.photo_url}
+                    alt={currentUser.full_name || 'User'}
                     className="h-8 w-8 rounded-full border border-slate-200 object-cover"
                   />
                 ) : (
                   <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-white font-bold text-xs shadow-2xs">
-                    {user.full_name?.charAt(0).toUpperCase() || 'U'}
+                    {currentUser.full_name?.charAt(0).toUpperCase() || currentUser.email?.charAt(0).toUpperCase() || 'U'}
                   </div>
                 )}
                 <span className="hidden lg:inline text-xs font-semibold text-slate-800">
-                  {user.full_name}
+                  {currentUser.full_name || currentUser.email}
                 </span>
               </div>
 

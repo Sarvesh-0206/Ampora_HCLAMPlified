@@ -80,6 +80,11 @@ export const AuthPage: React.FC = () => {
         googleUser.photoURL
       );
       localStorage.setItem('token', res.access_token);
+      localStorage.setItem('user', JSON.stringify({
+        full_name: res.full_name,
+        email: res.email,
+        photo_url: res.photo_url
+      }));
       
       // Fire-and-forget non-blocking Firestore sync
       saveUserToFirestore(googleUser.uid, {
@@ -139,6 +144,12 @@ export const AuthPage: React.FC = () => {
       }
 
       localStorage.setItem('token', data.access_token);
+      localStorage.setItem('user', JSON.stringify({
+        full_name: data.full_name,
+        email: data.email,
+        photo_url: data.photo_url
+      }));
+
       if (data.has_profile) {
         navigate('/dashboard');
       } else {

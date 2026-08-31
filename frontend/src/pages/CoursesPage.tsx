@@ -37,6 +37,7 @@ export const CoursesPage: React.FC = () => {
   const [feedbackCourseId, setFeedbackCourseId] = useState<string | null>(null);
   const [isAICoachOpen, setIsAICoachOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [userProfile, setUserProfile] = useState<any>(null);
 
   useEffect(() => {
     loadInitialData();
@@ -54,6 +55,7 @@ export const CoursesPage: React.FC = () => {
         api.getProfile().catch(() => null)
       ]);
       setCareerGoals(goalsData);
+      setUserProfile(profileData);
       const defaultGoal = profileData?.career_goal_id || '';
       setSelectedTrack(defaultGoal);
       
@@ -157,7 +159,12 @@ export const CoursesPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col selection:bg-blue-600 selection:text-white">
-      <Navbar onOpenAICoach={() => setIsAICoachOpen(true)} />
+      <Navbar
+        user={userProfile}
+        careerGoal={userProfile?.career_goal_title}
+        readinessScore={userProfile?.readiness_score}
+        onOpenAICoach={() => setIsAICoachOpen(true)}
+      />
 
       {/* Floating Toast */}
       {toastMessage && (

@@ -256,16 +256,7 @@ class RoadmapService:
             best_c = skill_courses[0] if skill_courses else None
 
             prereqs_met, missing = prerequisite_service.are_prerequisites_met(skill_id, user_proficiencies)
-            req = next((r for r in (alt_goal.required_skills or []) if r.get("skill_id") == skill_id), None)
-            min_prof = (req or {}).get("min_proficiency", 0.70)
-            status = "COMPLETED" if user_prof >= min_prof else ("UNLOCKED" if prereqs_met else "LOCKED")
-            missing_names = [all_skills[m].name if m in all_skills else m for m in missing]
-            if status == "COMPLETED":
-                reason = f"You already have {int(user_prof * 100)}% proficiency (target {int(min_prof * 100)}%)."
-            elif status == "UNLOCKED":
-                reason = f"Prerequisites are met. Current proficiency {int(user_prof * 100)}% vs {int(min_prof * 100)}% required."
-            else:
-                reason = f"Locked until you raise: {', '.join(missing_names) or 'listed prerequisites'}."
+            status = "COMPLETED" if user_prof >= 0.70 else ("UNLOCKED" if prereqs_met else "LOCKED")
 
             projected_items.append(RoadmapItemResponse(
                 id=f"proj-{skill_id}",
@@ -276,7 +267,7 @@ class RoadmapService:
                 description=best_c.description if best_c else "",
                 order_index=idx,
                 status=status,
-                reason=reason,
+                reason=f"Prerequisite-ordered for {alt_goal.title}",
                 estimated_hours=best_c.duration_hours if best_c else 20.0,
                 prerequisites=prerequisite_service.get_prerequisites(skill_id)
             ))

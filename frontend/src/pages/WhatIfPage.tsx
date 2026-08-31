@@ -12,9 +12,11 @@ export const WhatIfPage: React.FC = () => {
   const [analysis, setAnalysis] = useState<WhatIfAnalysis | null>(null);
   const [loading, setLoading] = useState(false);
   const [isAICoachOpen, setIsAICoachOpen] = useState(false);
+  const [userProfile, setUserProfile] = useState<any>(null);
 
   useEffect(() => {
     loadGoals();
+    api.getProfile().then(setUserProfile).catch(() => {});
   }, []);
 
   const loadGoals = async () => {
@@ -42,7 +44,12 @@ export const WhatIfPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col selection:bg-blue-600 selection:text-white">
-      <Navbar onOpenAICoach={() => setIsAICoachOpen(true)} />
+      <Navbar
+        user={userProfile}
+        careerGoal={userProfile?.career_goal_title}
+        readinessScore={userProfile?.readiness_score}
+        onOpenAICoach={() => setIsAICoachOpen(true)}
+      />
 
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
         <Sidebar />

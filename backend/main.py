@@ -9,7 +9,7 @@ from config import settings
 from database.session import get_db, engine, Base
 from database.models import (
     User, LearnerProfile, Skill, LearnerSkill, CareerGoal, Course,
-    Project, Assessment, AssessmentResult, Roadmap, RoadmapItem, ChatMessage, RecommendationFeedback
+    Project, Assessment, Roadmap, RoadmapItem, ChatMessage, RecommendationFeedback
 )
 from database.seed import init_and_seed_db
 from schemas.auth import UserRegister, UserLogin, TokenResponse
@@ -394,181 +394,40 @@ def chat_with_mentor(
 
     profile = db.query(LearnerProfile).filter(LearnerProfile.user_id == current_user.id).first()
     goal = db.query(CareerGoal).filter(CareerGoal.id == profile.career_goal_id).first() if profile and profile.career_goal_id else None
-    all_skills = {s.id: s for s in db.query(Skill).all()}
-    user_prof = skill_service.get_user_proficiencies(db, current_user.id)
+    
+    # Get active milestone and next action
     roadmap_resp = roadmap_service.get_roadmap_response(db, current_user.id)
-
-    next_action = None
-    if roadmap_resp and roadmap_resp.next_best_action:
-        nba = roadmap_resp.next_best_action
-        next_action = {
-            "title": nba.title,
-            "skill_name": nba.skill_name,
-            "action_type": nba.action_type,
-            "estimated_minutes": nba.estimated_minutes,
-        }
-
-    completed, improving, missing, locked = [], [], [], []
-    if goal:
-        for r in (goal.required_skills or []):
-            sid = r["skill_id"]
-            min_prof = r.get("min_proficiency", 0.7)
-            prof = user_prof.get(sid, 0.0)
-            met, miss_ids = prerequisite_service.are_prerequisites_met(sid, user_prof)
-            entry = {
-                "skill_id": sid,
-                "name": all_skills[sid].name if sid in all_skills else sid,
-                "proficiency_pct": int(prof * 100),
-                "required_pct": int(min_prof * 100),
-                "prerequisites_met": met,
-                "missing_prerequisites": [
-                    {"id": m, "name": all_skills[m].name if m in all_skills else m, "proficiency_pct": int(user_prof.get(m, 0) * 100)}
-                    for m in miss_ids
-                ],
-            }
-            if prof >= min_prof:
-                completed.append(entry)
-            elif prof >= 0.35:
-                improving.append(entry)
-            else:
-                missing.append(entry)
-            if not met:
-                locked.append(entry)
+    current_milestone = "Foundation"
+    next_action_title = "Complete your diagnostic assessment"
 
     if roadmap_resp:
-        locked = []
-        for item in roadmap_resp.items:
-            if item.status == "LOCKED":
-                _met, miss_ids = prerequisite_service.are_prerequisites_met(item.skill_id, user_prof)
-                locked.append({
-                    "skill_id": item.skill_id,
-                    "name": item.skill_name,
-                    "missing_prerequisites": [
-                        {"id": m, "name": all_skills[m].name if m in all_skills else m, "proficiency_pct": int(user_prof.get(m, 0) * 100)}
-                        for m in miss_ids
-                    ],
-                })
+        if roadmap_resp.next_best_action:
+            next_action_title = roadmap_resp.next_best_action.title
+            current_milestone = roadmap_resp.next_best_action.skill_name
+        else:
+            for item in roadmap_resp.items:
+                if item.status == "CURRENT":
+                    current_milestone = item.skill_name
+                    break
 
-    results = db.query(AssessmentResult).filter(AssessmentResult.user_id == current_user.id).order_by(AssessmentResult.taken_at.desc()).limit(8).all()
-    assessment_scores = [
-        {
-            "assessment_id": a.assessment_id,
-            "skill_id": a.skill_id,
-            "skill_name": all_skills[a.skill_id].name if a.skill_id in all_skills else a.skill_id,
-            "score": a.score,
-            "passed": a.passed,
-        }
-        for a in results
-    ]
-
-    ranked = recommendation_service.rank_courses_for_user(db, current_user.id, db.query(Course).all(), limit=5)
-    ranked_courses = [
-        {
-            "id": s.resource.id,
-            "title": s.resource.title,
-            "skill_id": s.resource.skill_id,
-            "url": s.resource.url,
-            "source": s.resource.source,
-            "difficulty": s.resource.difficulty,
-            "duration_hours": s.resource.duration_hours,
-            "learning_type": s.resource.learning_type,
-            "reasons": s.reasons[:3],
-        }
-        for s in ranked[:5]
-    ]
-
-    rag_hits = embedding_service.semantic_search_courses(db, req.message, top_k=5)
-    rag_courses = [
-        {
-            "id": c.id,
-            "title": c.title,
-            "skill_id": c.skill_id,
-            "url": c.url,
-            "source": c.source,
-            "difficulty": c.difficulty,
-            "duration_hours": c.duration_hours,
-            "learning_type": c.learning_type,
-        }
-        for c, _score in rag_hits
-    ]
-    catalog_courses = ranked_courses or rag_courses
-
-    rag_projects = embedding_service.semantic_search_projects(db, req.message, top_k=3)
-    catalog_projects = [
-        {
-            "id": p.id,
-            "title": p.title,
-            "skill_id": p.skill_id,
-            "difficulty": p.difficulty,
-            "estimated_hours": p.estimated_hours,
-            "description": (p.description or "")[:220],
-            "deliverables": (p.deliverables or [])[:4],
-        }
-        for p, _score in rag_projects
-    ]
-
-    q = (req.message or "").lower()
-    what_if_facts = None
-    if "what if" in q or ("switch" in q and "career" in q):
-        alt = None
-        for g in db.query(CareerGoal).all():
-            title_l = (g.title or "").lower()
-            if g.id != (goal.id if goal else None) and any(tok in q for tok in title_l.split() if len(tok) > 3):
-                alt = g
-                break
-        if alt:
-            wi = roadmap_service.generate_what_if_analysis(db, current_user.id, alt.id)
-            what_if_facts = {
-                "current_goal_title": wi.current_goal_title,
-                "current_readiness_score": wi.current_readiness_score,
-                "alternate_goal_title": wi.alternate_goal_title,
-                "alternate_readiness_score": wi.alternate_readiness_score,
-                "transferable_skills": wi.transferable_skills,
-                "new_skills_required": wi.new_skills_required,
-            }
-
-    facts = {
-        "learner": {
-            "name": current_user.full_name or "Learner",
-            "career_goal": goal.title if goal else (profile.custom_goal if profile else None),
-            "custom_goal": profile.custom_goal if profile else None,
-            "previous_experience": profile.previous_experience if profile else None,
-            "interests": profile.interests if profile else [],
-            "learning_preference": profile.learning_preference if profile else None,
-            "available_hours_per_day": profile.available_hours_per_day if profile else None,
-            "readiness_score_pct": profile.readiness_score if profile else None,
-            "estimated_days_to_complete": roadmap_resp.estimated_days_to_complete if roadmap_resp else None,
-        },
-        "completed_skills": completed,
-        "improving_skills": improving,
-        "missing_skills": missing,
-        "assessment_scores": assessment_scores,
-        "DETERMINISTIC_NEXT_ACTION": next_action,
-        "DETERMINISTIC_PREREQUISITES": locked,
-        "DETERMINISTIC_RECOMMENDATIONS": ranked_courses,
-        "DETERMINISTIC_WHAT_IF": what_if_facts,
-        "locked_skills": locked,
-    }
-    retrieved_catalog = {
-        "courses": catalog_courses[:5],
-        "projects": catalog_projects,
-        "skills": [
-            {"id": s.id, "name": s.name, "category": s.category, "description": s.description}
-            for s in list(all_skills.values())
-            if any(tok in ((s.name or "") + " " + (s.id or "")).lower() for tok in q.split() if len(tok) > 2)
-        ][:6],
-    }
-
+    user_prof = skill_service.get_user_proficiencies(db, current_user.id)
+    
+    # Load recent history
     history_records = db.query(ChatMessage).filter(
         ChatMessage.user_id == current_user.id
     ).order_by(ChatMessage.timestamp.desc()).limit(8).all()
     history_records.reverse()
-    chat_history = [{"role": h.role, "content": h.content} for h in history_records if h.id != user_msg.id]
+    chat_history = [{"role": h.role, "content": h.content} for h in history_records]
 
+    # Generate response
     mentor_resp = ai_service.chat_mentor(
         user_message=req.message,
-        facts=facts,
-        retrieved_catalog=retrieved_catalog,
+        user_name=current_user.full_name or "Learner",
+        goal_title=goal.title if goal else "Tech Career",
+        readiness_score=profile.readiness_score if profile else 50.0,
+        current_milestone=current_milestone,
+        next_action=next_action_title,
+        skills_summary=user_prof,
         chat_history=chat_history
     )
 
