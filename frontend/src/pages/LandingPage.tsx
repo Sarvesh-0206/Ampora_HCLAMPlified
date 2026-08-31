@@ -21,6 +21,13 @@ export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const [googleLoading, setGoogleLoading] = useState(false);
 
+  React.useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (token) {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [navigate]);
+
   const handleGoogleSignIn = async () => {
     try {
       setGoogleLoading(true);
