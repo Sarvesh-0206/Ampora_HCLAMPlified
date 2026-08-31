@@ -29,7 +29,26 @@ export const AICoachDrawer: React.FC<AICoachDrawerProps> = ({
   careerGoal,
   readinessScore
 }) => {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const getStorageChatKey = () => {
+    try {
+      const userStr = localStorage.getItem('user');
+      if (userStr) {
+        const u = JSON.parse(userStr);
+        if (u?.email) return `ampora_chat_${u.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+      }
+    } catch (e) {}
+    return 'ampora_chat_history_default';
+  };
+
+  const getLocalMessages = (): ChatMessage[] => {
+    try {
+      const stored = localStorage.getItem(getStorageChatKey());
+      if (stored) return JSON.parse(stored);
+    } catch (e) {}
+    return [];
+  };
+
+  const [messages, setMessages] = useState<ChatMessage[]>(() => getLocalMessages());
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
   const [showKeyModal, setShowKeyModal] = useState(false);
@@ -59,12 +78,27 @@ export const AICoachDrawer: React.FC<AICoachDrawerProps> = ({
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messages.length > 0) {
+      try {
+        localStorage.setItem(getStorageChatKey(), JSON.stringify(messages));
+      } catch (e) {}
+    }
   }, [messages]);
 
   const loadHistory = async () => {
     try {
       const data = await api.getChatHistory();
-      setMessages(data.messages || []);
+      const serverMsgs = data.messages || [];
+      const localMsgs = getLocalMessages();
+      
+      if (serverMsgs.length > 0) {
+        setMessages(serverMsgs);
+        try {
+          localStorage.setItem(getStorageChatKey(), JSON.stringify(serverMsgs));
+        } catch (e) {}
+      } else if (localMsgs.length > 0) {
+        setMessages(localMsgs);
+      }
     } catch (e) {
       console.error(e);
     }
@@ -75,23 +109,49 @@ export const AICoachDrawer: React.FC<AICoachDrawerProps> = ({
     if (!text.trim() || loading) return;
 
     const userMsg: ChatMessage = {
-      id: `temp-${Date.now()}`,
+      id: `user-msg-${Date.now()}`,
       role: 'user',
       content: text,
       timestamp: new Date().toISOString()
     };
 
-    setMessages(prev => [...prev, userMsg]);
+    const updated = [...messages, userMsg];
+    setMessages(updated);
+    try {
+      localStorage.setItem(getStorageChatKey(), JSON.stringify(updated));
+    } catch (e) {}
+
     setInputText('');
     setLoading(true);
 
     try {
-      const reply = await api.sendChatMessage(text);
-      setMessages(prev => [...prev, reply]);
+      const reply = await api.sendChatMessage(text, updated);
+      setMessages(prev => {
+        const next = [...prev, reply];
+        try {
+          localStorage.setItem(getStorageChatKey(), JSON.stringify(next));
+        } catch (e) {}
+        return next;
+      });
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleClearHistory = () => {
+    if (window.confirm('Clear AI mentor chat history?')) {
+      setMessages([]);
+      try {
+        localStorage.removeItem(getStorageChatKey());
+      } catch (e) {}
+      fetch('/api/chat/history', {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      }).catch(() => {});
     }
   };
 
@@ -137,9 +197,16 @@ export const AICoachDrawer: React.FC<AICoachDrawerProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              onClick={handleClearHistory}
+              className="text-[11px] font-semibold text-slate-500 hover:text-red-600 px-2.5 py-1 rounded-lg border border-slate-200 hover:border-red-200 hover:bg-red-50 transition-all cursor-pointer shadow-2xs"
+              title="Clear chat"
+            >
+              Clear
+            </button>
             <div className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold flex items-center gap-1.5 shadow-2xs">
               <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>AI Mentor Live</span>
+              <span>Live</span>
             </div>
             <button
               onClick={onClose}

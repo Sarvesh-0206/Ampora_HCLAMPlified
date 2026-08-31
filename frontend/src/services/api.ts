@@ -197,12 +197,12 @@ export const api = {
     return res.json();
   },
 
-  async sendChatMessage(message: string): Promise<ChatMessage> {
+  async sendChatMessage(message: string, clientHistory?: ChatMessage[]): Promise<ChatMessage> {
     const storedKey = localStorage.getItem('gemini_api_key') || undefined;
     const res = await fetch(`${API_BASE}/chat`, {
       method: 'POST',
       headers: getHeaders(),
-      body: JSON.stringify({ message, gemini_api_key: storedKey })
+      body: JSON.stringify({ message, gemini_api_key: storedKey, client_history: clientHistory })
     });
     if (!res.ok) throw new Error('Failed to send chat message');
     return res.json();

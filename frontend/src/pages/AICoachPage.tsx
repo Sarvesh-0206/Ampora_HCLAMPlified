@@ -18,7 +18,26 @@ import {
 } from 'lucide-react';
 
 export const AICoachPage: React.FC = () => {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const getStorageChatKey = () => {
+    try {
+      const userStr = localStorage.getItem('user');
+      if (userStr) {
+        const u = JSON.parse(userStr);
+        if (u?.email) return `ampora_chat_${u.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+      }
+    } catch (e) {}
+    return 'ampora_chat_history_default';
+  };
+
+  const getLocalMessages = (): ChatMessage[] => {
+    try {
+      const stored = localStorage.getItem(getStorageChatKey());
+      if (stored) return JSON.parse(stored);
+    } catch (e) {}
+    return [];
+  };
+
+  const [messages, setMessages] = useState<ChatMessage[]>(() => getLocalMessages());
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
   const [profile, setProfile] = useState<any>(null);
@@ -49,6 +68,11 @@ export const AICoachPage: React.FC = () => {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messages.length > 0) {
+      try {
+        localStorage.setItem(getStorageChatKey(), JSON.stringify(messages));
+      } catch (e) {}
+    }
   }, [messages]);
 
   const loadData = async () => {
@@ -57,8 +81,19 @@ export const AICoachPage: React.FC = () => {
         api.getChatHistory(),
         api.getProfile()
       ]);
-      setMessages(history.messages || []);
       setProfile(userProfile);
+      
+      const serverMsgs = history.messages || [];
+      const localMsgs = getLocalMessages();
+      
+      if (serverMsgs.length > 0) {
+        setMessages(serverMsgs);
+        try {
+          localStorage.setItem(getStorageChatKey(), JSON.stringify(serverMsgs));
+        } catch (e) {}
+      } else if (localMsgs.length > 0) {
+        setMessages(localMsgs);
+      }
     } catch (e) {
       console.error(e);
     }
@@ -69,23 +104,49 @@ export const AICoachPage: React.FC = () => {
     if (!text.trim() || loading) return;
 
     const userMsg: ChatMessage = {
-      id: `temp-${Date.now()}`,
+      id: `user-msg-${Date.now()}`,
       role: 'user',
       content: text,
       timestamp: new Date().toISOString()
     };
 
-    setMessages(prev => [...prev, userMsg]);
+    const updatedMessages = [...messages, userMsg];
+    setMessages(updatedMessages);
+    try {
+      localStorage.setItem(getStorageChatKey(), JSON.stringify(updatedMessages));
+    } catch (e) {}
+
     setInputText('');
     setLoading(true);
 
     try {
-      const reply = await api.sendChatMessage(text);
-      setMessages(prev => [...prev, reply]);
+      const reply = await api.sendChatMessage(text, updatedMessages);
+      setMessages(prev => {
+        const next = [...prev, reply];
+        try {
+          localStorage.setItem(getStorageChatKey(), JSON.stringify(next));
+        } catch (e) {}
+        return next;
+      });
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleClearHistory = () => {
+    if (window.confirm('Are you sure you want to clear your AI chat history?')) {
+      setMessages([]);
+      try {
+        localStorage.removeItem(getStorageChatKey());
+      } catch (e) {}
+      fetch('/api/chat/history', {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      }).catch(() => {});
     }
   };
 
@@ -134,6 +195,13 @@ export const AICoachPage: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                onClick={handleClearHistory}
+                className="text-xs font-semibold text-slate-500 hover:text-red-600 px-3 py-2 rounded-xl border border-slate-200 hover:border-red-200 hover:bg-red-50 transition-all cursor-pointer shadow-2xs"
+                title="Clear conversation"
+              >
+                Clear Chat
+              </button>
               <div className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs font-bold text-emerald-700 shadow-2xs">
                 <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                 <span>⚡ Live AI Mentor Active</span>

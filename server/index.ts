@@ -1906,12 +1906,26 @@ app.post('/api/assessments/:id/submit', authenticateUser, (req: any, res) => {
 // AI Chatbot with Google Gemini 2.0 / 1.5 Flash
 app.get('/api/chat/history', authenticateUser, (req: any, res) => {
   const user: UserState = req.user;
-  res.json({ messages: user.chatHistory });
+  res.json({ messages: user.chatHistory || [] });
+});
+
+app.delete('/api/chat/history', authenticateUser, (req: any, res) => {
+  const user: UserState = req.user;
+  user.chatHistory = [];
+  saveUsersDb();
+  res.json({ status: 'success', message: 'Chat history cleared' });
 });
 
 app.post('/api/chat', authenticateUser, async (req: any, res) => {
   const user: UserState = req.user;
-  const { message, gemini_api_key } = req.body;
+  const { message, gemini_api_key, client_history } = req.body;
+
+  if (Array.isArray(client_history) && client_history.length > 0) {
+    user.chatHistory = client_history;
+  }
+  if (!user.chatHistory) {
+    user.chatHistory = [];
+  }
 
   user.chatHistory.push({
     id: `msg-${Date.now()}`,
