@@ -169,29 +169,6 @@ export const AuthPage: React.FC = () => {
   };
 
 
-  const handleDemoSignIn = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await api.login('alex.judge@hackathon.ai');
-      localStorage.setItem('token', data.access_token);
-      localStorage.setItem('user', JSON.stringify({
-        full_name: data.full_name,
-        email: data.email,
-        photo_url: data.photo_url
-      }));
-      navigate('/dashboard');
-    } catch (err: any) {
-      console.error(err);
-      setError({
-        title: 'Demo Access Notice',
-        desc: err?.message || 'Unable to connect to demo account.'
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <div className="min-h-screen bg-[#f8fafc] flex flex-col justify-center py-12 sm:px-6 lg:px-8 selection:bg-blue-600 selection:text-white">
       
@@ -213,31 +190,6 @@ export const AuthPage: React.FC = () => {
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0">
         <div className="bg-white py-8 px-6 sm:px-10 rounded-2xl border border-slate-200 shadow-sm space-y-6">
           
-          {/* Quick Instant Demo Access */}
-          <div className="rounded-2xl p-4 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/80 shadow-2xs space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Zap className="h-4 w-4 text-blue-600 fill-blue-600" />
-                <span className="text-xs font-bold text-blue-900">Instant Demo Experience</span>
-              </div>
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full border border-emerald-200">
-                1-Click Ready
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-600 leading-normal">
-              Explore live interactive dashboard, roadmap DAG, assessments, and AI mentor as <strong>Alex Morgan</strong>.
-            </p>
-            <button
-              type="button"
-              onClick={handleDemoSignIn}
-              disabled={loading || googleLoading}
-              className="w-full flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white py-2.5 px-4 text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50"
-            >
-              <span>Launch Demo Dashboard</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
           {/* Diagnostic Notification */}
           {error && (
             <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 space-y-2 animate-in fade-in">
