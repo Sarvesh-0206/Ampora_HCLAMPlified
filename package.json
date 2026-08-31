@@ -7,6 +7,7 @@
     "dev:server": "tsx watch server/index.ts",
     "dev:client": "npm --prefix frontend run dev",
     "dev": "concurrently -n \"SERVER,CLIENT\" -c \"blue,magenta\" \"npm run dev:server\" \"npm run dev:client\"",
+    "postinstall": "npm --prefix frontend install",
     "build": "npm install && npm --prefix frontend install && npm --prefix frontend run build",
     "start": "npx tsx server/index.ts",
     "start:prod": "NODE_ENV=production npx tsx server/index.ts"
