@@ -7,9 +7,9 @@
     "dev:server": "tsx watch server/index.ts",
     "dev:client": "npm --prefix frontend run dev",
     "dev": "concurrently -n \"SERVER,CLIENT\" -c \"blue,magenta\" \"npm run dev:server\" \"npm run dev:client\"",
-    "build": "npm --prefix frontend install && npm --prefix frontend run build",
-    "start": "tsx server/index.ts",
-    "start:prod": "NODE_ENV=production tsx server/index.ts"
+    "build": "npm install && npm --prefix frontend install && npm --prefix frontend run build",
+    "start": "npx tsx server/index.ts",
+    "start:prod": "NODE_ENV=production npx tsx server/index.ts"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
